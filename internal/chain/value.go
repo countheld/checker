@@ -47,13 +47,12 @@ func Address(v xdr.ScVal) (string, error) {
 
 // Addresses decodes a list of addresses.
 func Addresses(v xdr.ScVal) ([]string, error) {
-	list, ok := v.GetVec()
-	if !ok || list == nil {
-		return nil, unexpected(v, "a list")
+	list, err := List(v)
+	if err != nil {
+		return nil, err
 	}
-	found := make([]string, len(*list))
-	for i, item := range *list {
-		var err error
+	found := make([]string, len(list))
+	for i, item := range list {
 		if found[i], err = Address(item); err != nil {
 			return nil, err
 		}
@@ -61,7 +60,38 @@ func Addresses(v xdr.ScVal) ([]string, error) {
 	return found, nil
 }
 
-func fields(v xdr.ScVal) (Storage, error) {
+// List decodes a list.
+func List(v xdr.ScVal) ([]xdr.ScVal, error) {
+	list, ok := v.GetVec()
+	if !ok || list == nil {
+		return nil, unexpected(v, "a list")
+	}
+	return *list, nil
+}
+
+// ByNumber decodes a map from small numbers to amounts.
+func ByNumber(v xdr.ScVal) (map[uint32]*big.Int, error) {
+	m, ok := v.GetMap()
+	if !ok || m == nil {
+		return nil, unexpected(v, "a map")
+	}
+	found := map[uint32]*big.Int{}
+	for _, entry := range *m {
+		key, ok := entry.Key.GetU32()
+		if !ok {
+			return nil, unexpected(entry.Key, "a small number")
+		}
+		amount, err := Number(entry.Val)
+		if err != nil {
+			return nil, err
+		}
+		found[uint32(key)] = amount
+	}
+	return found, nil
+}
+
+// Fields decodes a map with named fields.
+func Fields(v xdr.ScVal) (Storage, error) {
 	m, ok := v.GetMap()
 	if !ok || m == nil {
 		return nil, unexpected(v, "a map")
@@ -86,8 +116,8 @@ func keys(v xdr.ScVal) ([]string, error) {
 
 func unexpected(v xdr.ScVal, want string) error { return fmt.Errorf("got %s, want %s", v.Type, want) }
 
-// addressValue encodes a contract (C...) or an account (G...) for the network.
-func addressValue(s string) (xdr.ScVal, error) {
+// AddressValue encodes a contract (C...) or an account (G...) for the network.
+func AddressValue(s string) (xdr.ScVal, error) {
 	version, raw, err := strkey.DecodeAny(s)
 	if err != nil {
 		return xdr.ScVal{}, fmt.Errorf("%q is not a Stellar address: %w", s, err)

@@ -12,6 +12,7 @@ func (r Report) Write(w io.Writer) error {
 	p.row("Claimed", "%18s %s", r.Claimed.Short(), r.Asset.Symbol)
 	p.row("In the contract", "%18s", r.InContract.Short())
 	p.row("In linked wallets", "%18s", r.InWallets.Short())
+	p.row("In other contracts", "%18s", r.InOthers.Short())
 	p.row("Not shown", "%18s%s", r.NotShown.Short(), r.atMost())
 	for _, h := range r.AlsoSeen {
 		p.row("  also seen", "%18s %s, no price", h.Amount.Short(), h.Token.Symbol)

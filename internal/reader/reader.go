@@ -14,15 +14,24 @@ import (
 )
 
 // finder looks up what a kind of vault says about itself, before anything is counted.
-type finder func(context.Context, *chain.Client, registry.Vault) (found, error)
+type finder func(context.Context, *chain.Client, registry.Vault) (*found, error)
 
-// found is where a vault's money can be.
+// found is where a vault's money can be, and how to read what the vault claims.
 type found struct {
-	asset   string   // the token the vault takes in
-	total   string   // the function that returns the claimed total
+	asset   string // the token the vault takes in
+	claim   chain.Read
+	claimed *big.Int // set by claim
 	holders []string // contracts that belong to the vault itself
 	wallets []string // wallets the contract names
+	places  []place  // other contracts that hold money for the vault
 	loans   func(now time.Time, asset report.Token) (*report.Loans, error)
+}
+
+// place is another contract that says, in its own books, what it holds for the vault.
+type place struct {
+	contract string
+	reads    []chain.Read
+	held     func() (*big.Int, error) // works out the amount once the reads and the claim are done
 }
 
 // maxDecimals is more than any real token has. An amount on Stellar has at most 39 digits.
@@ -32,6 +41,7 @@ var finders = map[string]finder{
 	"upshift":   findUpshift,
 	"untangled": findUntangled,
 	"defa":      findDefa,
+	"defindex":  findDefindex,
 }
 
 // Read checks one vault. It gives a full report or an error, never half a report.
@@ -46,7 +56,7 @@ func Read(ctx context.Context, c *chain.Client, v registry.Vault) (report.Report
 	}
 	r := report.Report{
 		ID: v.ID, Name: v.Name, Manager: v.Manager, Contract: v.Contract,
-		Wallets: at.wallets, AlsoSeen: []report.Holding{},
+		Wallets: at.wallets, Places: []report.Place{}, AlsoSeen: []report.Holding{},
 	}
 	others := make([]report.Token, len(v.WalletTokens))
 	reads := append([]chain.Read{c.Time(&r.Time)}, describe(c, at.asset, &r.Asset)...)
@@ -69,13 +79,12 @@ func Read(ctx context.Context, c *chain.Client, v registry.Vault) (report.Report
 }
 
 // count fills in the amounts, all true at the same moment.
-func count(ctx context.Context, c *chain.Client, at found, others []report.Token, r *report.Report) error {
-	var claimed *big.Int
+func count(ctx context.Context, c *chain.Client, at *found, others []report.Token, r *report.Report) error {
 	inContract := make([]*big.Int, len(at.holders))
 	inWallets := make([]*big.Int, len(at.wallets))
 	seen := make([]*big.Int, len(at.wallets)*len(others))
 
-	reads := []chain.Read{c.Number(&claimed, r.Contract, at.total)}
+	reads := []chain.Read{at.claim}
 	for i, holder := range at.holders {
 		reads = append(reads, c.Balance(&inContract[i], at.asset, holder))
 	}
@@ -85,14 +94,24 @@ func count(ctx context.Context, c *chain.Client, at found, others []report.Token
 			reads = append(reads, c.Balance(&seen[i*len(others)+j], token.Contract, wallet))
 		}
 	}
+	for _, p := range at.places {
+		reads = append(reads, p.reads...)
+	}
 	ledger, err := c.OneMoment(ctx, reads...)
 	if err != nil {
 		return err
 	}
 	r.Ledger = ledger
-	r.Claimed = r.Asset.Of(claimed)
+	r.Claimed = r.Asset.Of(at.claimed)
 	r.InContract = r.Asset.Of(sum(inContract))
 	r.InWallets = r.Asset.Of(sum(inWallets))
+	for _, p := range at.places {
+		held, err := p.held()
+		if err != nil {
+			return fmt.Errorf("what %s holds: %w", p.contract, err)
+		}
+		r.Places = append(r.Places, report.Place{Contract: p.contract, Amount: r.Asset.Of(held)})
+	}
 	for i, wallet := range at.wallets {
 		for j, token := range others {
 			if amount := token.Of(seen[i*len(others)+j]); !amount.Zero() {

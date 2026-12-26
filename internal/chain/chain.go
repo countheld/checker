@@ -128,8 +128,8 @@ func (c *Client) Time(into *time.Time) Read {
 	}
 }
 
-// answer reads a contract function and decodes what it returns.
-func answer[T any](c *Client, into *T, decode func(xdr.ScVal) (T, error), contract, function string, args ...xdr.ScVal) Read {
+// Answer reads a contract function and decodes what it returns.
+func Answer[T any](c *Client, into *T, decode func(xdr.ScVal) (T, error), contract, function string, args ...xdr.ScVal) Read {
 	return func(ctx context.Context) (Seen, error) {
 		v, seen, err := c.call(ctx, contract, function, args)
 		if err != nil {
@@ -146,22 +146,22 @@ func answer[T any](c *Client, into *T, decode func(xdr.ScVal) (T, error), contra
 
 // Number reads a contract function that returns a whole number.
 func (c *Client) Number(into **big.Int, contract, function string, args ...xdr.ScVal) Read {
-	return answer(c, into, Number, contract, function, args...)
+	return Answer(c, into, Number, contract, function, args...)
 }
 
 // Address reads a contract function that returns an address.
 func (c *Client) Address(into *string, contract, function string) Read {
-	return answer(c, into, Address, contract, function)
+	return Answer(c, into, Address, contract, function)
 }
 
 // Addresses reads a contract function that returns a list of addresses.
 func (c *Client) Addresses(into *[]string, contract, function string) Read {
-	return answer(c, into, Addresses, contract, function)
+	return Answer(c, into, Addresses, contract, function)
 }
 
 // Text reads a contract function that returns text.
 func (c *Client) Text(into *string, contract, function string) Read {
-	return answer(c, into, Text, contract, function)
+	return Answer(c, into, Text, contract, function)
 }
 
 // noTrustline is the error a classic asset's contract gives for an account that never agreed to hold the asset.
@@ -170,7 +170,7 @@ const noTrustline = "13"
 // Balance reads how much of a token an address holds.
 func (c *Client) Balance(into **big.Int, token, holder string) Read {
 	return func(ctx context.Context) (Seen, error) {
-		who, err := addressValue(holder)
+		who, err := AddressValue(holder)
 		if err != nil {
 			return Seen{}, err
 		}
@@ -213,7 +213,7 @@ func (c *Client) call(ctx context.Context, contract, function string, args []xdr
 	fail := func(err error) (xdr.ScVal, Seen, error) {
 		return none, Seen{}, fmt.Errorf("%s on %s: %w", function, contract, err)
 	}
-	to, err := addressValue(contract)
+	to, err := AddressValue(contract)
 	if err != nil {
 		return none, Seen{}, err
 	}

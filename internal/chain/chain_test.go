@@ -226,7 +226,7 @@ func TestAddresses(t *testing.T) {
 		t.Error("a number was taken for a list")
 	}
 	for _, bad := range []string{"", "GABC", account[:55] + "A", "SAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACCI"} {
-		if _, err := addressValue(bad); err == nil {
+		if _, err := AddressValue(bad); err == nil {
 			t.Errorf("%q was taken for an address", bad)
 		}
 	}

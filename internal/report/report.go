@@ -71,6 +71,12 @@ type Holding struct {
 	Amount Amount `json:"amount"`
 }
 
+// Place is money that another contract holds for the vault, by that contract's own books.
+type Place struct {
+	Contract string `json:"contract"`
+	Amount   Amount `json:"amount"`
+}
+
 // Loans is what a product that lends through pools says about its loans.
 type Loans struct {
 	Owing       int    `json:"pools_owing"`    // pools with a loan not fully repaid
@@ -93,18 +99,26 @@ type Report struct {
 	Claimed    Amount `json:"claimed"`
 	InContract Amount `json:"in_contract"`
 	InWallets  Amount `json:"in_wallets"` // the vault's own asset, in wallets its contract names
+	InOthers   Amount `json:"in_others"`  // what other contracts, listed in Places, hold for the vault
 	NotShown   Amount `json:"not_shown"`  // set by Finish
 
 	Wallets  []string  `json:"wallets"`
+	Places   []Place   `json:"places"`
 	AlsoSeen []Holding `json:"also_seen"` // other tokens in those wallets, which we do not put a price on
 	Loans    *Loans    `json:"loans,omitempty"`
 }
 
-// Finish works out what is not shown: the claim, less everything seen in the vault's own asset. It is never below
+// Finish adds up the places and works out what is not shown: the claim, less everything seen in the vault's own asset. It is never below
 // zero, because a wallet may hold more than this vault's money.
 func (r *Report) Finish() {
+	others := new(big.Int)
+	for _, place := range r.Places {
+		others.Add(others, place.Amount.Units)
+	}
+	r.InOthers = r.Asset.Of(others)
 	left := new(big.Int).Sub(r.Claimed.Units, r.InContract.Units)
 	left.Sub(left, r.InWallets.Units)
+	left.Sub(left, r.InOthers.Units)
 	if left.Sign() < 0 {
 		left.SetInt64(0)
 	}

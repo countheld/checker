@@ -33,6 +33,8 @@ type Server struct {
 	Contracts map[string]*xdr.ScMap
 	// Classic are the contracts of classic assets.
 	Classic map[string]bool
+	// Code is the hash of the code a contract runs. When left out, it is a made-up one.
+	Code map[string]xdr.Hash
 	// Ledger gives the ledger of each answer, counting requests from 1. When nil, it is always 100.
 	Ledger func(request int) uint32
 	Time   int64
@@ -43,7 +45,7 @@ type Server struct {
 
 // New starts a server that stops when the test ends.
 func New(t *testing.T) *Server {
-	s := &Server{Calls: map[string]Answer{}, Contracts: map[string]*xdr.ScMap{}, Classic: map[string]bool{}, Time: 1_800_000_000}
+	s := &Server{Calls: map[string]Answer{}, Contracts: map[string]*xdr.ScMap{}, Classic: map[string]bool{}, Code: map[string]xdr.Hash{}, Time: 1_800_000_000}
 	web := httptest.NewServer(http.HandlerFunc(s.serve))
 	t.Cleanup(web.Close)
 	s.URL = web.URL
@@ -152,8 +154,12 @@ func (s *Server) entries(keys []string) (map[string]any, error) {
 		if s.Classic[contract] {
 			instance.Executable.Type = xdr.ContractExecutableTypeContractExecutableStellarAsset
 		} else {
+			code, ok := s.Code[contract]
+			if !ok {
+				code = xdr.Hash{1}
+			}
 			instance.Executable = xdr.ContractExecutable{
-				Type: xdr.ContractExecutableTypeContractExecutableWasm, WasmHash: &xdr.Hash{1},
+				Type: xdr.ContractExecutableTypeContractExecutableWasm, WasmHash: &code,
 			}
 		}
 		data, err := xdr.MarshalBase64(xdr.LedgerEntryData{

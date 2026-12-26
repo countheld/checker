@@ -39,7 +39,13 @@ func (s Storage) Time(name string) (time.Time, error) {
 }
 
 // Fields returns the map kept under name, by the names of its fields.
-func (s Storage) Fields(name string) (Storage, error) { return kept(s, name, fields) }
+func (s Storage) Fields(name string) (Storage, error) { return kept(s, name, Fields) }
+
+// ByNumber returns the map from small numbers to amounts kept under name.
+func (s Storage) ByNumber(name string) (map[uint32]*big.Int, error) { return kept(s, name, ByNumber) }
+
+// List returns the list kept under name.
+func (s Storage) List(name string) ([]xdr.ScVal, error) { return kept(s, name, List) }
 
 // Keys returns the addresses that the map kept under name has as its keys.
 func (s Storage) Keys(name string) ([]string, error) { return kept(s, name, keys) }
@@ -73,11 +79,31 @@ func (c *Client) Storage(into *map[string]Storage, contracts ...string) Read {
 	}
 }
 
+// Code reads which code each contract runs, by its hash. A classic asset runs no code of its own and has "".
+func (c *Client) Code(into *map[string]string, contracts ...string) Read {
+	return func(ctx context.Context) (Seen, error) {
+		instances, ledger, err := c.instances(ctx, contracts)
+		if err != nil {
+			return Seen{}, err
+		}
+		found := map[string]string{}
+		for contract, instance := range instances {
+			if hash := instance.Executable.WasmHash; hash != nil {
+				found[contract] = hash.HexString()
+			} else {
+				found[contract] = ""
+			}
+		}
+		*into = found
+		return Seen{Ledger: ledger}, nil
+	}
+}
+
 // instances reads the main entry of each contract. All of them come from one ledger.
 func (c *Client) instances(ctx context.Context, contracts []string) (map[string]xdr.ScContractInstance, uint32, error) {
 	keys := make([]string, len(contracts))
 	for i, contract := range contracts {
-		address, err := addressValue(contract)
+		address, err := AddressValue(contract)
 		if err != nil {
 			return nil, 0, err
 		}

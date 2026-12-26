@@ -21,37 +21,38 @@ type loan struct {
 
 // findDefa reads DeFa's invoice pools. One contract counts for all the pools and lists them; each pool keeps its own
 // loan. The money is lent out, so there is no wallet to look in.
-func findDefa(ctx context.Context, c *chain.Client, v registry.Vault) (found, error) {
+func findDefa(ctx context.Context, c *chain.Client, v registry.Vault) (*found, error) {
 	var kept map[string]chain.Storage
 	if err := c.All(ctx, c.Storage(&kept, v.Contract)); err != nil {
-		return found{}, err
+		return nil, err
 	}
 	counter := kept[v.Contract]
 	pools, err := counter.Keys("AllowedPool")
 	if err != nil {
-		return found{}, err
+		return nil, err
 	}
 	state, err := counter.Fields("State")
 	if err != nil {
-		return found{}, err
+		return nil, err
 	}
 	repaid, err := state.Number("repaid_amount_overall")
 	if err != nil {
-		return found{}, err
+		return nil, err
 	}
 	if len(pools) == 0 {
-		return found{}, errors.New("the contract lists no pools")
+		return nil, errors.New("the contract lists no pools")
 	}
 	if err := c.All(ctx, c.Storage(&kept, pools...)); err != nil {
-		return found{}, err
+		return nil, err
 	}
 
-	at := found{total: "get_active_tvl", holders: []string{v.Contract}, wallets: []string{}}
+	at := &found{holders: []string{v.Contract}, wallets: []string{}}
+	at.claim = c.Number(&at.claimed, v.Contract, "get_active_tvl")
 	var loans []loan
 	for _, pool := range pools {
 		asset, l, err := readPool(kept[pool])
 		if err != nil {
-			return found{}, fmt.Errorf("pool %s: %w", pool, err)
+			return nil, fmt.Errorf("pool %s: %w", pool, err)
 		}
 		if asset == "" {
 			continue // the pool was never opened
@@ -60,13 +61,13 @@ func findDefa(ctx context.Context, c *chain.Client, v registry.Vault) (found, er
 			at.asset = asset
 		}
 		if asset != at.asset {
-			return found{}, fmt.Errorf("pool %s lends a different token from the others", pool)
+			return nil, fmt.Errorf("pool %s lends a different token from the others", pool)
 		}
 		at.holders = append(at.holders, pool)
 		loans = append(loans, l)
 	}
 	if at.asset == "" {
-		return found{}, errors.New("no pool has been opened")
+		return nil, errors.New("no pool has been opened")
 	}
 	at.loans = func(now time.Time, asset report.Token) (*report.Loans, error) {
 		return addUp(loans, repaid, now, asset), nil

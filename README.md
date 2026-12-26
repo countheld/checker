@@ -20,7 +20,8 @@ Example Vault, by Example Labs
   Claimed                1,000,000.00 USDC
   In the contract          100,000.00
   In linked wallets        250,000.00
-  Not shown                650,000.00 at most, before the tokens below
+  In other contracts       150,000.00
+  Not shown                500,000.00 at most, before the tokens below
     also seen              400,000.00 ABC, no price
   Ledger             66200451, 26 Dec 2026 14:01 UTC
 ```
@@ -28,6 +29,8 @@ Example Vault, by Example Labs
 - **Claimed** is the total the vault's own contract reports.
 - **In the contract** is the vault's money that sits in its own contracts.
 - **In linked wallets** is the vault's money in wallets that the contract itself names. We never guess who owns a wallet.
+- **In other contracts** is money that another contract, such as a lending pool, holds for the vault by its own books.
+  We believe a pool only if it runs the real pool code.
 - **Not shown** is the rest. It may be invested somewhere this program cannot see. It does not mean the money is gone.
 - **Also seen** is other tokens in those wallets. We show the amount and put no price on it.
 
@@ -56,6 +59,7 @@ The vaults come from the [registry](https://github.com/countheld/registry). To u
 ## What it cannot see
 
 - Money on other chains, in banks, or in contracts that the vault's own contract does not name.
+- Money in a kind of contract it does not know yet. That stays under "not shown".
 - Whether a linked wallet has borrowed what it holds.
 - Tokens in a linked wallet that the registry does not name yet.
 

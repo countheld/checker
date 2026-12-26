@@ -38,13 +38,14 @@ func TestAmounts(t *testing.T) {
 }
 
 func TestNotShown(t *testing.T) {
-	for name, tt := range map[string]struct{ claimed, contract, wallets, want int64 }{
-		"some is not shown":              {100, 20, 30, 50},
-		"all is shown":                   {100, 100, 0, 0},
-		"wallets hold more than claimed": {100, 20, 500, 0},
-		"nothing is shown":               {100, 0, 0, 100},
+	for name, tt := range map[string]struct{ claimed, contract, wallets, others, want int64 }{
+		"some is not shown":              {100, 20, 30, 10, 40},
+		"all is shown":                   {100, 100, 0, 0, 0},
+		"wallets hold more than claimed": {100, 20, 500, 0, 0},
+		"nothing is shown":               {100, 0, 0, 0, 100},
 	} {
-		r := Report{Asset: usdc, Claimed: amount(tt.claimed), InContract: amount(tt.contract), InWallets: amount(tt.wallets)}
+		r := Report{Asset: usdc, Claimed: amount(tt.claimed), InContract: amount(tt.contract), InWallets: amount(tt.wallets),
+			Places: []Place{{Amount: amount(tt.others)}, {Amount: amount(0)}}}
 		r.Finish()
 		if r.NotShown.Units.Cmp(big.NewInt(tt.want)) != 0 {
 			t.Errorf("%s: got %s, want %d", name, r.NotShown.Units, tt.want)
@@ -59,7 +60,7 @@ func example() Report {
 	r := Report{
 		ID: "a", Name: "Vault A", Manager: "M", Ledger: 5, Time: time.Date(2026, 12, 26, 9, 30, 0, 0, time.UTC),
 		Asset: usdc, Claimed: amount(1000_0000000), InContract: amount(100_0000000), InWallets: amount(0),
-		Wallets: []string{"G"}, AlsoSeen: []Holding{},
+		Wallets: []string{"G"}, Places: []Place{}, AlsoSeen: []Holding{},
 	}
 	r.Finish()
 	return r
@@ -74,7 +75,7 @@ func TestText(t *testing.T) {
 		return out.String()
 	}
 	plain := text(example())
-	for _, want := range []string{"Vault A, by M", "1,000.00 USDC", "Not shown", "900.00", "26 Dec 2026 09:30 UTC"} {
+	for _, want := range []string{"Vault A, by M", "1,000.00 USDC", "In other contracts", "Not shown", "900.00", "26 Dec 2026 09:30 UTC"} {
 		if !strings.Contains(plain, want) {
 			t.Errorf("%q is not in:\n%s", want, plain)
 		}
@@ -103,7 +104,7 @@ func (d *fullDisk) Write(p []byte) (int, error) {
 }
 
 func TestTextReportsAFailedWrite(t *testing.T) {
-	for room := range 5 {
+	for room := range 6 {
 		if err := example().Write(&fullDisk{room: room}); err == nil {
 			t.Errorf("no error after %d lines", room)
 		}
@@ -117,7 +118,7 @@ func TestJSONKeepsEveryDigit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{`"claimed":"12345678901234.5678901"`, `"also_seen":[]`, `"not_shown":"900"`} {
+	for _, want := range []string{`"claimed":"12345678901234.5678901"`, `"also_seen":[]`, `"places":[]`, `"in_others":"0"`, `"not_shown":"900"`} {
 		if !strings.Contains(string(out), want) {
 			t.Errorf("%s is not in %s", want, out)
 		}
