@@ -1,0 +1,77 @@
+package main
+
+import (
+	"bytes"
+	"encoding/json"
+	"strings"
+	"testing"
+
+	"github.com/countheld/registry"
+
+	"github.com/countheld/checker/internal/fakerpc"
+)
+
+func TestPick(t *testing.T) {
+	all := []registry.Vault{{ID: "a"}, {ID: "b"}, {ID: "c"}}
+	if got, err := pick(all, nil); err != nil || len(got) != 3 {
+		t.Errorf("no ids: got %v, %v", got, err)
+	}
+	if got, err := pick(all, []string{"c", "a"}); err != nil || len(got) != 2 || got[0].ID != "c" || got[1].ID != "a" {
+		t.Errorf("two ids: got %v, %v", got, err)
+	}
+	if _, err := pick(all, []string{"a", "x"}); err == nil || !strings.Contains(err.Error(), "a, b, c") {
+		t.Errorf("unknown id: got %v", err)
+	}
+}
+
+// twoVaults is a chain with one vault that can be read and one that cannot.
+func twoVaults(t *testing.T) (url string, vaults []registry.Vault) {
+	s := fakerpc.New(t)
+	good, bad, token := fakerpc.Contract(1), fakerpc.Contract(2), fakerpc.Contract(3)
+	s.Calls = map[string]fakerpc.Answer{
+		token + " symbol":          {Value: fakerpc.Text("USDC")},
+		token + " decimals":        {Value: fakerpc.U32(2)},
+		good + " query_asset":      {Value: fakerpc.Address(token)},
+		good + " get_subaccounts":  {Value: fakerpc.List()},
+		good + " total_assets":     {Value: fakerpc.Number(500)},
+		token + " balance " + good: {Value: fakerpc.Number(500)},
+	}
+	return s.URL, []registry.Vault{
+		{ID: "bad", Name: "Bad", Manager: "M", Contract: bad, Reader: "upshift"},
+		{ID: "good", Name: "Good", Manager: "M", Contract: good, Reader: "upshift"},
+	}
+}
+
+func TestOneUnreadableVaultDoesNotHideTheOthers(t *testing.T) {
+	url, vaults := twoVaults(t)
+	var out bytes.Buffer
+	err := run(&out, url, 0, vaults, false)
+	if err == nil || !strings.Contains(err.Error(), "1 of 2") {
+		t.Errorf("got %v", err)
+	}
+	bad, good, ok := strings.Cut(out.String(), "\n\n")
+	if !ok || !strings.Contains(bad, "Could not read") || strings.Contains(bad, "Claimed") || !strings.Contains(good, "5.00 USDC") {
+		t.Errorf("got:\n%s", out.String())
+	}
+	if err := run(&out, url, 0, vaults[1:], false); err != nil {
+		t.Errorf("only the good vault: %v", err)
+	}
+}
+
+func TestJSON(t *testing.T) {
+	url, vaults := twoVaults(t)
+	var out bytes.Buffer
+	if err := run(&out, url, 0, vaults, true); err == nil {
+		t.Error("no error for the vault that cannot be read")
+	}
+	var got []struct {
+		ID, Error string
+		Report    *struct{ Claimed string }
+	}
+	if err := json.Unmarshal(out.Bytes(), &got); err != nil {
+		t.Fatalf("%v in:\n%s", err, out.String())
+	}
+	if len(got) != 2 || got[0].Error == "" || got[0].Report != nil || got[1].Error != "" || got[1].Report.Claimed != "5" {
+		t.Errorf("got %+v", got)
+	}
+}

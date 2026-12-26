@@ -8,7 +8,7 @@
 - [x] 1.4 Vaults that run Upshift's code (26 Dec 2026)
 - [x] 1.5 Untangled's vault (26 Dec 2026)
 - [x] 1.6 DeFa's invoice pools (26 Dec 2026)
-- [ ] 1.7 The program itself
+- [x] 1.7 The program itself (26 Dec 2026)
 - [ ] 1.8 A written check of every vault against another source
 - [ ] 1.9 DeFindex vaults
 - [ ] 1.10 What linked wallets have borrowed
