@@ -29,7 +29,8 @@ type found struct {
 const maxDecimals = 38
 
 var finders = map[string]finder{
-	"upshift": findUpshift,
+	"upshift":   findUpshift,
+	"untangled": findUntangled,
 }
 
 // Read checks one vault. It gives a full report or an error, never half a report.

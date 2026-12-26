@@ -6,7 +6,7 @@
 - [x] 1.2 Automatic checks on every change (26 Dec 2026)
 - [x] 1.3 Reading contracts on Stellar, read only (26 Dec 2026)
 - [x] 1.4 Vaults that run Upshift's code (26 Dec 2026)
-- [ ] 1.5 Untangled's vault
+- [x] 1.5 Untangled's vault (26 Dec 2026)
 - [ ] 1.6 DeFa's invoice pools
 - [ ] 1.7 The program itself
 - [ ] 1.8 A written check of every vault against another source

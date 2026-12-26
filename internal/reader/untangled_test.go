@@ -1,0 +1,34 @@
+package reader
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/stellar/go-stellar-sdk/xdr"
+
+	"github.com/countheld/checker/internal/fakerpc"
+)
+
+func TestUntangled(t *testing.T) {
+	s := fakerpc.New(t)
+	aToken(s, usdc, "USDC", 2)
+	name := func(n string) xdr.ScVal { return fakerpc.List(fakerpc.Symbol(n)) }
+	s.Contracts[vault] = fakerpc.Pairs(name("AssetAddress"), fakerpc.Address(usdc), name("Treasury"), fakerpc.Address(wallet))
+	say(s, vault+" total_assets", fakerpc.Number(5000))
+	say(s, usdc+" balance "+vault, fakerpc.Number(0))
+	say(s, usdc+" balance "+wallet, fakerpc.Number(4000))
+	r, err := check(t, s, "untangled")
+	if err != nil {
+		t.Fatal(err)
+	}
+	amounts(t, r, "50", "0", "40", "10")
+
+	s.Contracts[vault] = fakerpc.Pairs(name("AssetAddress"), fakerpc.Address(usdc))
+	if _, err := check(t, s, "untangled"); err == nil || !strings.Contains(err.Error(), "Treasury") {
+		t.Errorf("a vault with no treasury: got %v", err)
+	}
+	s.Contracts[vault] = fakerpc.Pairs(name("Treasury"), fakerpc.Address(wallet))
+	if _, err := check(t, s, "untangled"); err == nil || !strings.Contains(err.Error(), "AssetAddress") {
+		t.Errorf("a vault with no asset: got %v", err)
+	}
+}
