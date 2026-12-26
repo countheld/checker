@@ -1,0 +1,257 @@
+// Package chain reads contracts on Stellar through an RPC server. It never signs or sends anything.
+//
+// A read that fails is an error, never a zero: a total must not look empty because we could not look.
+package chain
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"math/big"
+	"net/http"
+	"regexp"
+	"slices"
+	"time"
+
+	"github.com/stellar/go-stellar-sdk/clients/rpcclient"
+	protocol "github.com/stellar/go-stellar-sdk/protocols/rpc"
+	"github.com/stellar/go-stellar-sdk/txnbuild"
+	"github.com/stellar/go-stellar-sdk/xdr"
+	"golang.org/x/sync/errgroup"
+)
+
+const (
+	// nobody is the account with an all-zero key. A read needs a source account, but nobody has to own it.
+	nobody = "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF"
+
+	maxParallel = 8
+	maxTries    = 8
+)
+
+// Client reads from one RPC server.
+type Client struct {
+	rpc   *rpcclient.Client
+	pause time.Duration // wait between tries in OneMoment
+}
+
+// New returns a client for the RPC server at url. It leaves at least gap between two requests.
+func New(url string, gap time.Duration) *Client {
+	web := &http.Client{Transport: &polite{next: http.DefaultTransport, gap: gap, wait: 2 * time.Second}}
+	return &Client{rpc: rpcclient.NewClient(url, web), pause: time.Second}
+}
+
+// Close frees the client's connection.
+func (c *Client) Close() error { return c.rpc.Close() }
+
+// Read is one question to the network. It keeps the answer itself and returns what was seen.
+type Read func(context.Context) (Seen, error)
+
+// Seen is a raw answer and the ledger it was true at.
+type Seen struct {
+	Ledger uint32
+	Raw    string
+}
+
+// All runs the reads side by side. Their answers may come from different ledgers.
+func (c *Client) All(ctx context.Context, reads ...Read) error {
+	_, err := run(ctx, reads)
+	return err
+}
+
+// OneMoment runs the reads until all the answers were true at the same time, and returns that ledger. Without this,
+// a deposit between two reads would look like money that does not add up.
+//
+// Either every answer comes from one ledger, or two full rounds in a row gave the same answers. The second way is for
+// vaults with too many places to look in before the next ledger.
+func (c *Client) OneMoment(ctx context.Context, reads ...Read) (uint32, error) {
+	var before []Seen
+	for try := range maxTries {
+		if try > 0 {
+			select {
+			case <-ctx.Done():
+				return 0, ctx.Err()
+			case <-time.After(c.pause):
+			}
+		}
+		now, err := run(ctx, reads)
+		if err != nil {
+			return 0, err
+		}
+		if first, last := span(now); first == last {
+			return first, nil
+		}
+		if before != nil && slices.EqualFunc(before, now, func(a, b Seen) bool { return a.Raw == b.Raw }) {
+			_, last := span(before)
+			return last, nil
+		}
+		before = now
+	}
+	return 0, fmt.Errorf("the numbers kept changing while we read them, in %d tries", maxTries)
+}
+
+func run(ctx context.Context, reads []Read) ([]Seen, error) {
+	seen := make([]Seen, len(reads))
+	group, ctx := errgroup.WithContext(ctx)
+	group.SetLimit(maxParallel)
+	for i, read := range reads {
+		group.Go(func() (err error) {
+			seen[i], err = read(ctx)
+			return err
+		})
+	}
+	return seen, group.Wait()
+}
+
+// span returns the lowest and highest ledger of the answers.
+func span(seen []Seen) (first, last uint32) {
+	for i, s := range seen {
+		if i == 0 || s.Ledger < first {
+			first = s.Ledger
+		}
+		last = max(last, s.Ledger)
+	}
+	return first, last
+}
+
+// Time reads when the latest ledger closed.
+func (c *Client) Time(into *time.Time) Read {
+	return func(ctx context.Context) (Seen, error) {
+		latest, err := c.rpc.GetLatestLedger(ctx)
+		if err != nil {
+			return Seen{}, fmt.Errorf("asking for the latest ledger: %w", err)
+		}
+		if latest.LedgerCloseTime <= 0 {
+			return Seen{}, errors.New("the RPC server gave no ledger time")
+		}
+		*into = time.Unix(latest.LedgerCloseTime, 0).UTC()
+		return Seen{Ledger: latest.Sequence}, nil
+	}
+}
+
+// answer reads a contract function and decodes what it returns.
+func answer[T any](c *Client, into *T, decode func(xdr.ScVal) (T, error), contract, function string, args ...xdr.ScVal) Read {
+	return func(ctx context.Context) (Seen, error) {
+		v, seen, err := c.call(ctx, contract, function, args)
+		if err != nil {
+			return Seen{}, err
+		}
+		decoded, err := decode(v)
+		if err != nil {
+			return Seen{}, fmt.Errorf("%s on %s: %w", function, contract, err)
+		}
+		*into = decoded
+		return seen, nil
+	}
+}
+
+// Number reads a contract function that returns a whole number.
+func (c *Client) Number(into **big.Int, contract, function string, args ...xdr.ScVal) Read {
+	return answer(c, into, Number, contract, function, args...)
+}
+
+// Address reads a contract function that returns an address.
+func (c *Client) Address(into *string, contract, function string) Read {
+	return answer(c, into, Address, contract, function)
+}
+
+// Addresses reads a contract function that returns a list of addresses.
+func (c *Client) Addresses(into *[]string, contract, function string) Read {
+	return answer(c, into, Addresses, contract, function)
+}
+
+// Text reads a contract function that returns text.
+func (c *Client) Text(into *string, contract, function string) Read {
+	return answer(c, into, Text, contract, function)
+}
+
+// noTrustline is the error a classic asset's contract gives for an account that never agreed to hold the asset.
+const noTrustline = "13"
+
+// Balance reads how much of a token an address holds.
+func (c *Client) Balance(into **big.Int, token, holder string) Read {
+	return func(ctx context.Context) (Seen, error) {
+		who, err := addressValue(holder)
+		if err != nil {
+			return Seen{}, err
+		}
+		seen, err := c.Number(into, token, "balance", who)(ctx)
+		var refused *RefusedError
+		if !errors.As(err, &refused) || refused.Code != noTrustline {
+			return seen, err
+		}
+		// Only for a classic asset does this code mean "holds none". Other tokens may use it for anything.
+		instances, ledger, readErr := c.instances(ctx, []string{token})
+		if readErr != nil {
+			return Seen{}, readErr
+		}
+		if instances[token].Executable.Type != xdr.ContractExecutableTypeContractExecutableStellarAsset {
+			return Seen{}, err
+		}
+		*into = new(big.Int)
+		return Seen{Ledger: ledger, Raw: refused.Code}, nil
+	}
+}
+
+// RefusedError is a contract saying no.
+type RefusedError struct {
+	Contract, Function string
+	Code               string // the contract's own error number, if it gave one
+	Reason             string
+}
+
+func (e *RefusedError) Error() string {
+	return fmt.Sprintf("%s on %s was refused: %s", e.Function, e.Contract, e.Reason)
+}
+
+var (
+	contractCode = regexp.MustCompile(`Error\(Contract, #(\d+)\)`)
+	firstLine    = regexp.MustCompile(`^[^\n]*`)
+)
+
+func (c *Client) call(ctx context.Context, contract, function string, args []xdr.ScVal) (xdr.ScVal, Seen, error) {
+	var none xdr.ScVal
+	fail := func(err error) (xdr.ScVal, Seen, error) {
+		return none, Seen{}, fmt.Errorf("%s on %s: %w", function, contract, err)
+	}
+	to, err := addressValue(contract)
+	if err != nil {
+		return none, Seen{}, err
+	}
+	tx, err := txnbuild.NewTransaction(txnbuild.TransactionParams{
+		SourceAccount: &txnbuild.SimpleAccount{AccountID: nobody},
+		Operations: []txnbuild.Operation{&txnbuild.InvokeHostFunction{HostFunction: xdr.HostFunction{
+			Type: xdr.HostFunctionTypeHostFunctionTypeInvokeContract,
+			InvokeContract: &xdr.InvokeContractArgs{
+				ContractAddress: *to.Address, FunctionName: xdr.ScSymbol(function), Args: args,
+			},
+		}}},
+		BaseFee:       txnbuild.MinBaseFee,
+		Preconditions: txnbuild.Preconditions{TimeBounds: txnbuild.NewInfiniteTimeout()},
+	})
+	if err != nil {
+		return fail(err)
+	}
+	envelope, err := tx.Base64()
+	if err != nil {
+		return fail(err)
+	}
+	resp, err := c.rpc.SimulateTransaction(ctx, protocol.SimulateTransactionRequest{Transaction: envelope})
+	if err != nil {
+		return fail(fmt.Errorf("asking the RPC server: %w", err))
+	}
+	if resp.Error != "" {
+		refused := &RefusedError{Contract: contract, Function: function, Reason: firstLine.FindString(resp.Error)}
+		if m := contractCode.FindStringSubmatch(refused.Reason); m != nil {
+			refused.Code = m[1]
+		}
+		return none, Seen{}, refused
+	}
+	if len(resp.Results) != 1 || resp.Results[0].ReturnValueXDR == nil {
+		return fail(errors.New("the RPC server returned no result"))
+	}
+	var v xdr.ScVal
+	if err := xdr.SafeUnmarshalBase64(*resp.Results[0].ReturnValueXDR, &v); err != nil {
+		return fail(err)
+	}
+	return v, Seen{Ledger: resp.LatestLedger, Raw: *resp.Results[0].ReturnValueXDR}, nil
+}

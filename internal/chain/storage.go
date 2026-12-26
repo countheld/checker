@@ -1,0 +1,140 @@
+package chain
+
+import (
+	"context"
+	"fmt"
+	"math/big"
+	"time"
+
+	protocol "github.com/stellar/go-stellar-sdk/protocols/rpc"
+	"github.com/stellar/go-stellar-sdk/xdr"
+)
+
+// Storage is what a contract keeps under names, such as "Treasury". Values kept under any other kind of key are
+// left out.
+type Storage map[string]xdr.ScVal
+
+// Has says whether the contract keeps something under name.
+func (s Storage) Has(name string) bool {
+	_, ok := s[name]
+	return ok
+}
+
+// Number returns the whole number kept under name.
+func (s Storage) Number(name string) (*big.Int, error) { return kept(s, name, Number) }
+
+// Address returns the address kept under name.
+func (s Storage) Address(name string) (string, error) { return kept(s, name, Address) }
+
+// Time returns the moment kept under name, in seconds since 1970.
+func (s Storage) Time(name string) (time.Time, error) {
+	n, err := s.Number(name)
+	if err != nil {
+		return time.Time{}, err
+	}
+	if !n.IsInt64() {
+		return time.Time{}, fmt.Errorf("%s: %s is not a moment", name, n)
+	}
+	return time.Unix(n.Int64(), 0).UTC(), nil
+}
+
+// Fields returns the map kept under name, by the names of its fields.
+func (s Storage) Fields(name string) (Storage, error) { return kept(s, name, fields) }
+
+// Keys returns the addresses that the map kept under name has as its keys.
+func (s Storage) Keys(name string) ([]string, error) { return kept(s, name, keys) }
+
+func kept[T any](s Storage, name string, decode func(xdr.ScVal) (T, error)) (T, error) {
+	var none T
+	v, ok := s[name]
+	if !ok {
+		return none, fmt.Errorf("the contract keeps nothing under %s", name)
+	}
+	decoded, err := decode(v)
+	if err != nil {
+		return none, fmt.Errorf("%s: %w", name, err)
+	}
+	return decoded, nil
+}
+
+// Storage reads what each contract keeps.
+func (c *Client) Storage(into *map[string]Storage, contracts ...string) Read {
+	return func(ctx context.Context) (Seen, error) {
+		instances, ledger, err := c.instances(ctx, contracts)
+		if err != nil {
+			return Seen{}, err
+		}
+		found := map[string]Storage{}
+		for contract, instance := range instances {
+			found[contract] = byName(instance.Storage)
+		}
+		*into = found
+		return Seen{Ledger: ledger}, nil
+	}
+}
+
+// instances reads the main entry of each contract. All of them come from one ledger.
+func (c *Client) instances(ctx context.Context, contracts []string) (map[string]xdr.ScContractInstance, uint32, error) {
+	keys := make([]string, len(contracts))
+	for i, contract := range contracts {
+		address, err := addressValue(contract)
+		if err != nil {
+			return nil, 0, err
+		}
+		keys[i], err = xdr.MarshalBase64(xdr.LedgerKey{
+			Type: xdr.LedgerEntryTypeContractData,
+			ContractData: &xdr.LedgerKeyContractData{
+				Contract:   *address.Address,
+				Key:        xdr.ScVal{Type: xdr.ScValTypeScvLedgerKeyContractInstance},
+				Durability: xdr.ContractDataDurabilityPersistent,
+			},
+		})
+		if err != nil {
+			return nil, 0, err
+		}
+	}
+	resp, err := c.rpc.GetLedgerEntries(ctx, protocol.GetLedgerEntriesRequest{Keys: keys})
+	if err != nil {
+		return nil, 0, fmt.Errorf("asking the RPC server for contracts: %w", err)
+	}
+	found := map[string]xdr.ScContractInstance{}
+	for _, entry := range resp.Entries {
+		var data xdr.LedgerEntryData
+		if err := xdr.SafeUnmarshalBase64(entry.DataXDR, &data); err != nil {
+			return nil, 0, fmt.Errorf("reading a contract: %w", err)
+		}
+		contract, ok := data.GetContractData()
+		if !ok || contract.Val.Instance == nil {
+			return nil, 0, fmt.Errorf("asked for a contract and got %s", data.Type)
+		}
+		address, err := contract.Contract.String()
+		if err != nil {
+			return nil, 0, err
+		}
+		found[address] = *contract.Val.Instance
+	}
+	for _, contract := range contracts {
+		if _, ok := found[contract]; !ok {
+			return nil, 0, fmt.Errorf("contract %s was not found", contract)
+		}
+	}
+	return found, resp.LatestLedger, nil
+}
+
+// byName keeps the entries whose key is a name: either a symbol, or a list holding only a symbol.
+func byName(m *xdr.ScMap) Storage {
+	named := Storage{}
+	if m == nil {
+		return named
+	}
+	for _, entry := range *m {
+		key := entry.Key
+		if list, ok := key.GetVec(); ok && list != nil && len(*list) == 1 {
+			key = (*list)[0]
+		}
+		if name, ok := key.GetSym(); ok {
+			named[string(name)] = entry.Val
+		}
+	}
+	return named
+}
