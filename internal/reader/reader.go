@@ -31,6 +31,7 @@ const maxDecimals = 38
 var finders = map[string]finder{
 	"upshift":   findUpshift,
 	"untangled": findUntangled,
+	"defa":      findDefa,
 }
 
 // Read checks one vault. It gives a full report or an error, never half a report.

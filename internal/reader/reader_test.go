@@ -122,3 +122,18 @@ func TestStrangeDecimalsAreRefused(t *testing.T) {
 		t.Errorf("got %v", err)
 	}
 }
+
+func TestEveryVaultInTheRegistryHasAReader(t *testing.T) {
+	vaults, err := registry.All()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, v := range vaults {
+		if finders[v.Reader] == nil {
+			t.Errorf("%s needs a reader called %q", v.ID, v.Reader)
+		}
+	}
+	if _, err := check(t, fakerpc.New(t), "nope"); err == nil {
+		t.Error("an unknown reader was accepted")
+	}
+}
