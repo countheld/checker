@@ -9,7 +9,7 @@
 - [x] 1.5 Untangled's vault (26 Dec 2026)
 - [x] 1.6 DeFa's invoice pools (26 Dec 2026)
 - [x] 1.7 The program itself (26 Dec 2026)
-- [ ] 1.8 A written check of every vault against another source
+- [x] 1.8 A written check of every vault against another source (26 Dec 2026)
 - [x] 1.9 DeFindex vaults that lend through Blend (26 Dec 2026)
 - [ ] 1.10 What linked wallets have borrowed
 - [ ] 1.11 A second version of the Blend pool code, used by two small pools. Until it is checked, that money is "not shown"

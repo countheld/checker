@@ -54,6 +54,7 @@ The vaults come from the [registry](https://github.com/countheld/registry). To u
 - All the amounts for a vault were true at the same moment, so a deposit halfway through cannot make them look wrong.
 - If something cannot be read, the vault shows "Could not read" and the reason. It never shows a zero instead.
 - A wallet that is listed twice is counted once.
+- Every vault was [checked a second time](docs/second-check.md) with other software and another server.
 - Amounts are cut to two decimals and never rounded up. `-json` keeps every digit.
 
 ## What it cannot see

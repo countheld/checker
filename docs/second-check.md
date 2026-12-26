@@ -1,0 +1,38 @@
+# A second check of every vault
+
+Done on 26 Dec 2026, around ledger 66200840. Every number below was read twice:
+
+1. by this checker, from `mainnet.sorobanrpc.com`
+2. by other software from another company's server: the `stellar` command line tool with `rpc.lightsail.network` for
+   contracts, and Horizon for wallets
+
+| Vault | What was compared | Checker | Second source | Same? |
+|---|---|---|---|---|
+| earnUSDC | Claimed | 37,208,278.589555 | 37,208,278.589555 | Yes |
+| | In the contract | 1,489,735.529555 | 1,489,735.529555 | Yes |
+| | In linked wallets | 1,790,239.0593526 | 1,790,239.0593526 | Yes |
+| | Also seen: savUSD | 7,438,897.66 | 7,438,897.6619210 | Yes |
+| | Also seen: USPC | 7,922,393.89 | 7,922,393.8909240 | Yes |
+| earnXLM | Claimed | 39,862,149.5421046 | 39,862,149.5421046 | Yes |
+| | In the contract | 2,068,620.0621046 | 2,068,620.0621046 | Yes |
+| | In linked wallets | 13,747,669.5658729 | 13,747,669.5658729 | Yes |
+| Sentora USDC | Claimed | 93,884,806.517201 | 93,884,806.517201 | Yes |
+| | In the contract | 93,884,806.517201 | 93,884,806.517201 | Yes |
+| | In linked wallets | 0 | 0 | Yes |
+| USDyc | Claimed | 151,546.3138456 | 151,546.3138456 | Yes |
+| | In the contract | 0 | 0 | Yes |
+| | In linked wallets | 131,203.533825 | 131,203.533825 | Yes |
+| DeFa invoice pools | Claimed | 4,014,959.86 | 4,014,959.86 | Yes |
+| Meru Earn USDC | Claimed | 13,466,675.9975754 | 13,466,676.7200004 | 0.72 apart |
+| Meru USDC | Claimed | 4,026,532.1944662 | 4,026,532.1944870 | 0.00002 apart |
+
+The Meru vaults earn interest all the time and the two readings were minutes apart, so a small difference is expected.
+
+For the two Meru vaults we also asked the lending pools directly. Each pool held at least as much for the vault's
+strategy as the vault says it lent. Other vaults share the same strategies, so the pools hold more.
+
+## What was not checked twice
+
+- The balances of DeFa's separate pools, and the sums of what they are still owed.
+- The sw-deJTRSY and earnUSDC tokens seen in linked wallets.
+- Whether the Stellar network's own data is right. Both sources read the same network.
