@@ -1,0 +1,64 @@
+# Countheld checker
+
+Shows what a Stellar vault says it holds next to what the chain shows.
+
+People put money in a vault and a manager invests it. The vault then shows a total. This program reads that total,
+then goes and looks for the money.
+
+## Who it is for
+
+- **People about to put money in a Stellar vault**, who want to know if the money can be seen.
+- **Wallets and apps that offer vaults to their users**, who have to check them first.
+- **Sites and researchers that publish vault totals.**
+
+## What it shows
+
+A made-up vault:
+
+```text
+Example Vault, by Example Labs
+  Claimed                1,000,000.00 USDC
+  In the contract          100,000.00
+  In linked wallets        250,000.00
+  Not shown                650,000.00 at most, before the tokens below
+    also seen              400,000.00 ABC, no price
+  Ledger             66200451, 26 Dec 2026 14:01 UTC
+```
+
+- **Claimed** is the total the vault's own contract reports.
+- **In the contract** is the vault's money that sits in its own contracts.
+- **In linked wallets** is the vault's money in wallets that the contract itself names. We never guess who owns a wallet.
+- **Not shown** is the rest. It may be invested somewhere this program cannot see. It does not mean the money is gone.
+- **Also seen** is other tokens in those wallets. We show the amount and put no price on it.
+
+Vaults that lend also show what is still owed to them.
+
+## Run it
+
+You need [Go](https://go.dev/dl/). It is free to run, and it needs no account, no wallet and no keys.
+
+```sh
+go run github.com/countheld/checker@latest                # every vault in the registry
+go run github.com/countheld/checker@latest sentora-usdc   # only the ones you name
+go run github.com/countheld/checker@latest -json          # for other programs
+```
+
+The vaults come from the [registry](https://github.com/countheld/registry). To use another Stellar RPC server, add
+`-rpc https://...`.
+
+## How it keeps the numbers fair
+
+- All the amounts for a vault were true at the same moment, so a deposit halfway through cannot make them look wrong.
+- If something cannot be read, the vault shows "Could not read" and the reason. It never shows a zero instead.
+- A wallet that is listed twice is counted once.
+- Amounts are cut to two decimals and never rounded up. `-json` keeps every digit.
+
+## What it cannot see
+
+- Money on other chains, in banks, or in contracts that the vault's own contract does not name.
+- Whether a linked wallet has borrowed what it holds.
+- Tokens in a linked wallet that the registry does not name yet.
+
+## Licence
+
+[MIT](LICENSE)

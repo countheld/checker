@@ -1,0 +1,14 @@
+# Roadmap: checker
+
+`[x]` done and checked, `[~]` partly, `[ ]` not started. **Update this file with every change.**
+
+- [ ] 1.1 The report: four amounts, for people and as JSON
+- [ ] 1.2 Automatic checks on every change
+- [ ] 1.3 Reading contracts on Stellar, read only
+- [ ] 1.4 Vaults that run Upshift's code
+- [ ] 1.5 Untangled's vault
+- [ ] 1.6 DeFa's invoice pools
+- [ ] 1.7 The program itself
+- [ ] 1.8 A written check of every vault against another source
+- [ ] 1.9 DeFindex vaults
+- [ ] 1.10 What linked wallets have borrowed
