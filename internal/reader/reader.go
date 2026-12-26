@@ -1,0 +1,152 @@
+// Package reader knows how each kind of vault keeps its numbers.
+package reader
+
+import (
+	"context"
+	"fmt"
+	"math/big"
+	"time"
+
+	"github.com/countheld/registry"
+
+	"github.com/countheld/checker/internal/chain"
+	"github.com/countheld/checker/internal/report"
+)
+
+// finder looks up what a kind of vault says about itself, before anything is counted.
+type finder func(context.Context, *chain.Client, registry.Vault) (found, error)
+
+// found is where a vault's money can be.
+type found struct {
+	asset   string   // the token the vault takes in
+	total   string   // the function that returns the claimed total
+	holders []string // contracts that belong to the vault itself
+	wallets []string // wallets the contract names
+	loans   func(now time.Time, asset report.Token) (*report.Loans, error)
+}
+
+// maxDecimals is more than any real token has. An amount on Stellar has at most 39 digits.
+const maxDecimals = 38
+
+var finders = map[string]finder{
+	"upshift": findUpshift,
+}
+
+// Read checks one vault. It gives a full report or an error, never half a report.
+func Read(ctx context.Context, c *chain.Client, v registry.Vault) (report.Report, error) {
+	find, ok := finders[v.Reader]
+	if !ok {
+		return report.Report{}, fmt.Errorf("no reader called %q", v.Reader)
+	}
+	at, err := find(ctx, c, v)
+	if err != nil {
+		return report.Report{}, err
+	}
+	r := report.Report{
+		ID: v.ID, Name: v.Name, Manager: v.Manager, Contract: v.Contract,
+		Wallets: at.wallets, AlsoSeen: []report.Holding{},
+	}
+	others := make([]report.Token, len(v.WalletTokens))
+	reads := append([]chain.Read{c.Time(&r.Time)}, describe(c, at.asset, &r.Asset)...)
+	for i, token := range v.WalletTokens {
+		reads = append(reads, describe(c, token, &others[i])...)
+	}
+	if err := c.All(ctx, reads...); err != nil {
+		return report.Report{}, err
+	}
+	if err := count(ctx, c, at, others, &r); err != nil {
+		return report.Report{}, err
+	}
+	if at.loans != nil {
+		if r.Loans, err = at.loans(r.Time, r.Asset); err != nil {
+			return report.Report{}, err
+		}
+	}
+	r.Finish()
+	return r, nil
+}
+
+// count fills in the amounts, all true at the same moment.
+func count(ctx context.Context, c *chain.Client, at found, others []report.Token, r *report.Report) error {
+	var claimed *big.Int
+	inContract := make([]*big.Int, len(at.holders))
+	inWallets := make([]*big.Int, len(at.wallets))
+	seen := make([]*big.Int, len(at.wallets)*len(others))
+
+	reads := []chain.Read{c.Number(&claimed, r.Contract, at.total)}
+	for i, holder := range at.holders {
+		reads = append(reads, c.Balance(&inContract[i], at.asset, holder))
+	}
+	for i, wallet := range at.wallets {
+		reads = append(reads, c.Balance(&inWallets[i], at.asset, wallet))
+		for j, token := range others {
+			reads = append(reads, c.Balance(&seen[i*len(others)+j], token.Contract, wallet))
+		}
+	}
+	ledger, err := c.OneMoment(ctx, reads...)
+	if err != nil {
+		return err
+	}
+	r.Ledger = ledger
+	r.Claimed = r.Asset.Of(claimed)
+	r.InContract = r.Asset.Of(sum(inContract))
+	r.InWallets = r.Asset.Of(sum(inWallets))
+	for i, wallet := range at.wallets {
+		for j, token := range others {
+			if amount := token.Of(seen[i*len(others)+j]); !amount.Zero() {
+				r.AlsoSeen = append(r.AlsoSeen, report.Holding{Token: token, Wallet: wallet, Amount: amount})
+			}
+		}
+	}
+	return nil
+}
+
+// describe asks a token's contract for its name and how many decimals it has.
+func describe(c *chain.Client, contract string, into *report.Token) []chain.Read {
+	into.Contract = contract
+	return []chain.Read{
+		func(ctx context.Context) (chain.Seen, error) {
+			seen, err := c.Text(&into.Symbol, contract, "symbol")(ctx)
+			if into.Symbol == "native" { // what the network calls its own coin
+				into.Symbol = "XLM"
+			}
+			return seen, err
+		},
+		func(ctx context.Context) (chain.Seen, error) {
+			var decimals *big.Int
+			seen, err := c.Number(&decimals, contract, "decimals")(ctx)
+			if err != nil {
+				return seen, err
+			}
+			if !decimals.IsInt64() || decimals.Int64() < 0 || decimals.Int64() > maxDecimals {
+				return seen, fmt.Errorf("token %s says it has %s decimals", contract, decimals)
+			}
+			into.Decimals = int(decimals.Int64())
+			return seen, nil
+		},
+	}
+}
+
+func sum(amounts []*big.Int) *big.Int {
+	total := new(big.Int)
+	for _, amount := range amounts {
+		total.Add(total, amount)
+	}
+	return total
+}
+
+// unique drops repeats and anything already in skip, so no wallet is counted twice.
+func unique(addresses []string, skip ...string) []string {
+	had := map[string]bool{}
+	for _, address := range skip {
+		had[address] = true
+	}
+	kept := []string{}
+	for _, address := range addresses {
+		if !had[address] {
+			had[address] = true
+			kept = append(kept, address)
+		}
+	}
+	return kept
+}

@@ -1,0 +1,124 @@
+package reader
+
+import (
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/stellar/go-stellar-sdk/xdr"
+
+	"github.com/countheld/registry"
+
+	"github.com/countheld/checker/internal/chain"
+	"github.com/countheld/checker/internal/fakerpc"
+	"github.com/countheld/checker/internal/report"
+)
+
+var (
+	vault  = fakerpc.Contract(1)
+	usdc   = fakerpc.Contract(2)
+	other  = fakerpc.Contract(3)
+	pool1  = fakerpc.Contract(4)
+	pool2  = fakerpc.Contract(5)
+	pool3  = fakerpc.Contract(6)
+	pool4  = fakerpc.Contract(7)
+	wallet = fakerpc.Account(8)
+	second = fakerpc.Account(9)
+)
+
+func say(s *fakerpc.Server, question string, v xdr.ScVal) {
+	s.Calls[question] = fakerpc.Answer{Value: v}
+}
+
+func aToken(s *fakerpc.Server, contract, symbol string, decimals uint32) {
+	say(s, contract+" symbol", fakerpc.Text(symbol))
+	say(s, contract+" decimals", fakerpc.U32(decimals))
+	s.Contracts[contract] = nil
+	s.Classic[contract] = true
+}
+
+func check(t *testing.T, s *fakerpc.Server, reader string, tokens ...string) (report.Report, error) {
+	t.Helper()
+	c := chain.New(s.URL, 0)
+	defer c.Close()
+	return Read(t.Context(), c, registry.Vault{ID: "a", Name: "A", Manager: "M", Contract: vault, Reader: reader, WalletTokens: tokens})
+}
+
+func amounts(t *testing.T, r report.Report, claimed, inContract, inWallets, notShown string) {
+	t.Helper()
+	got := []string{r.Claimed.String(), r.InContract.String(), r.InWallets.String(), r.NotShown.String()}
+	if want := []string{claimed, inContract, inWallets, notShown}; !slices.Equal(got, want) {
+		t.Errorf("claimed, in contract, in wallets, not shown: got %v, want %v", got, want)
+	}
+}
+
+func upshift(t *testing.T) *fakerpc.Server {
+	s := fakerpc.New(t)
+	aToken(s, usdc, "USDC", 2)
+	aToken(s, other, "OTH", 3)
+	say(s, vault+" query_asset", fakerpc.Address(usdc))
+	say(s, vault+" get_subaccounts", fakerpc.List(fakerpc.Address(wallet), fakerpc.Address(second)))
+	say(s, vault+" total_assets", fakerpc.Number(100000))
+	say(s, usdc+" balance "+vault, fakerpc.Number(10050))
+	say(s, usdc+" balance "+wallet, fakerpc.Number(20000))
+	s.Calls[usdc+" balance "+second] = fakerpc.Answer{Fail: fakerpc.NoTrustline}
+	say(s, other+" balance "+wallet, fakerpc.Number(0))
+	say(s, other+" balance "+second, fakerpc.Number(1500))
+	return s
+}
+
+func TestUpshift(t *testing.T) {
+	r, err := check(t, upshift(t), "upshift", other)
+	if err != nil {
+		t.Fatal(err)
+	}
+	amounts(t, r, "1000", "100.5", "200", "699.5")
+	if r.Asset.Symbol != "USDC" || r.Ledger != 100 || r.Time.Unix() != 1_800_000_000 {
+		t.Errorf("got %+v", r)
+	}
+	if len(r.AlsoSeen) != 1 || r.AlsoSeen[0].Wallet != second || r.AlsoSeen[0].Amount.String() != "1.5" || r.AlsoSeen[0].Token.Symbol != "OTH" {
+		t.Errorf("also seen: %+v", r.AlsoSeen)
+	}
+}
+
+func TestTheSameMoneyIsCountedOnce(t *testing.T) {
+	s := upshift(t)
+	say(s, vault+" get_subaccounts", fakerpc.List(fakerpc.Address(wallet), fakerpc.Address(vault), fakerpc.Address(wallet)))
+	r, err := check(t, s, "upshift")
+	if err != nil {
+		t.Fatal(err)
+	}
+	amounts(t, r, "1000", "100.5", "200", "699.5")
+	if !slices.Equal(r.Wallets, []string{wallet}) {
+		t.Errorf("wallets: %v", r.Wallets)
+	}
+}
+
+func TestStellarsOwnCoinIsCalledXLM(t *testing.T) {
+	s := upshift(t)
+	aToken(s, usdc, "native", 2)
+	if r, err := check(t, s, "upshift"); err != nil || r.Asset.Symbol != "XLM" {
+		t.Errorf("got %q, %v", r.Asset.Symbol, err)
+	}
+}
+
+func TestAnyFailedReadFailsTheReport(t *testing.T) {
+	for question := range upshift(t).Calls {
+		if question == usdc+" balance "+second {
+			continue // already a refusal, and a fine one
+		}
+		s := upshift(t)
+		s.Calls[question] = fakerpc.Answer{Fail: "HostError: Error(WasmVm, InvalidAction)"}
+		if r, err := check(t, s, "upshift", other); err == nil {
+			t.Errorf("no error when %q fails, and got %+v", question, r)
+		}
+	}
+}
+
+func TestStrangeDecimalsAreRefused(t *testing.T) {
+	s := upshift(t)
+	aToken(s, usdc, "USDC", 39)
+	if _, err := check(t, s, "upshift"); err == nil || !strings.Contains(err.Error(), "decimals") {
+		t.Errorf("got %v", err)
+	}
+}

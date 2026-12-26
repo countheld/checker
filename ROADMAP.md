@@ -5,7 +5,7 @@
 - [x] 1.1 The report: four amounts, for people and as JSON (26 Dec 2026)
 - [x] 1.2 Automatic checks on every change (26 Dec 2026)
 - [x] 1.3 Reading contracts on Stellar, read only (26 Dec 2026)
-- [ ] 1.4 Vaults that run Upshift's code
+- [x] 1.4 Vaults that run Upshift's code (26 Dec 2026)
 - [ ] 1.5 Untangled's vault
 - [ ] 1.6 DeFa's invoice pools
 - [ ] 1.7 The program itself
