@@ -1,0 +1,128 @@
+package report
+
+import (
+	"bytes"
+	"encoding/json"
+	"math/big"
+	"strings"
+	"testing"
+	"time"
+)
+
+var usdc = Token{Contract: "C", Symbol: "USDC", Decimals: 7}
+
+func amount(units int64) Amount { return usdc.Of(big.NewInt(units)) }
+
+func TestAmounts(t *testing.T) {
+	for _, tt := range []struct {
+		units, exact, short string
+		decimals            int
+	}{
+		{"0", "0", "0.00", 7},
+		{"1", "0.0000001", "0.00", 7},
+		{"12345000000", "1234.5", "1,234.50", 7},
+		{"9999999999", "999.9999999", "999.99", 7}, // never rounded up
+		{"372000000000000", "37200000", "37,200,000.00", 7},
+		{"100000000000000000000000001", "100000000.000000000000000001", "100,000,000.00", 18},
+		{"-12345000000", "-1234.5", "-1,234.50", 7},
+		{"-1230000000", "-123", "-123.00", 7},
+		{"1500", "1500", "1,500.00", 0},
+		{"15", "1.5", "1.50", 1},
+	} {
+		units, _ := new(big.Int).SetString(tt.units, 10)
+		a := Amount{Units: units, Decimals: tt.decimals}
+		if a.String() != tt.exact || a.Short() != tt.short {
+			t.Errorf("%s with %d decimals: got %q and %q, want %q and %q", tt.units, tt.decimals, a, a.Short(), tt.exact, tt.short)
+		}
+	}
+}
+
+func TestNotShown(t *testing.T) {
+	for name, tt := range map[string]struct{ claimed, contract, wallets, want int64 }{
+		"some is not shown":              {100, 20, 30, 50},
+		"all is shown":                   {100, 100, 0, 0},
+		"wallets hold more than claimed": {100, 20, 500, 0},
+		"nothing is shown":               {100, 0, 0, 100},
+	} {
+		r := Report{Asset: usdc, Claimed: amount(tt.claimed), InContract: amount(tt.contract), InWallets: amount(tt.wallets)}
+		r.Finish()
+		if r.NotShown.Units.Cmp(big.NewInt(tt.want)) != 0 {
+			t.Errorf("%s: got %s, want %d", name, r.NotShown.Units, tt.want)
+		}
+		if r.Claimed.Units.Int64() != tt.claimed {
+			t.Errorf("%s: the claim was changed to %s", name, r.Claimed.Units)
+		}
+	}
+}
+
+func example() Report {
+	r := Report{
+		ID: "a", Name: "Vault A", Manager: "M", Ledger: 5, Time: time.Date(2026, 12, 26, 9, 30, 0, 0, time.UTC),
+		Asset: usdc, Claimed: amount(1000_0000000), InContract: amount(100_0000000), InWallets: amount(0),
+		Wallets: []string{"G"}, AlsoSeen: []Holding{},
+	}
+	r.Finish()
+	return r
+}
+
+func TestText(t *testing.T) {
+	text := func(r Report) string {
+		var out bytes.Buffer
+		if err := r.Write(&out); err != nil {
+			t.Fatal(err)
+		}
+		return out.String()
+	}
+	plain := text(example())
+	for _, want := range []string{"Vault A, by M", "1,000.00 USDC", "Not shown", "900.00", "26 Dec 2026 09:30 UTC"} {
+		if !strings.Contains(plain, want) {
+			t.Errorf("%q is not in:\n%s", want, plain)
+		}
+	}
+	if strings.Contains(plain, "at most") || strings.Contains(plain, "Loans") {
+		t.Errorf("says things about tokens or loans that are not there:\n%s", plain)
+	}
+	r := example()
+	r.AlsoSeen = []Holding{{Token: Token{Symbol: "ABC", Decimals: 7}, Wallet: "G", Amount: amount(5_0000000)}}
+	r.Loans = &Loans{Owing: 2, Owed: amount(70000000), PastEnd: 1, PastEndOwed: amount(30000000), Repaid: amount(0)}
+	full := text(r)
+	for _, want := range []string{"at most", "5.00 ABC, no price", "2 pools still owed 7.00", "1 pools, 3.00", "repaid so far"} {
+		if !strings.Contains(full, want) {
+			t.Errorf("%q is not in:\n%s", want, full)
+		}
+	}
+}
+
+type fullDisk struct{ room int }
+
+func (d *fullDisk) Write(p []byte) (int, error) {
+	if d.room--; d.room < 0 {
+		return 0, bytes.ErrTooLarge
+	}
+	return len(p), nil
+}
+
+func TestTextReportsAFailedWrite(t *testing.T) {
+	for room := range 5 {
+		if err := example().Write(&fullDisk{room: room}); err == nil {
+			t.Errorf("no error after %d lines", room)
+		}
+	}
+}
+
+func TestJSONKeepsEveryDigit(t *testing.T) {
+	r := example()
+	r.Claimed.Units, _ = new(big.Int).SetString("123456789012345678901", 10)
+	out, err := json.Marshal(r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{`"claimed":"12345678901234.5678901"`, `"also_seen":[]`, `"not_shown":"900"`} {
+		if !strings.Contains(string(out), want) {
+			t.Errorf("%s is not in %s", want, out)
+		}
+	}
+	if strings.Contains(string(out), "loans") {
+		t.Errorf("a vault that does not lend has loans: %s", out)
+	}
+}

@@ -2,7 +2,7 @@
 
 `[x]` done and checked, `[~]` partly, `[ ]` not started. **Update this file with every change.**
 
-- [ ] 1.1 The report: four amounts, for people and as JSON
+- [x] 1.1 The report: four amounts, for people and as JSON (26 Dec 2026)
 - [ ] 1.2 Automatic checks on every change
 - [ ] 1.3 Reading contracts on Stellar, read only
 - [ ] 1.4 Vaults that run Upshift's code

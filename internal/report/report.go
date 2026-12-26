@@ -1,0 +1,112 @@
+// Package report holds what the checker found out about a vault, and how it is shown.
+package report
+
+import (
+	"math/big"
+	"strings"
+	"time"
+)
+
+// Token is a token as its own contract describes it.
+type Token struct {
+	Contract string `json:"contract"`
+	Symbol   string `json:"symbol"`
+	Decimals int    `json:"decimals"`
+}
+
+// Amount is a number of tokens.
+type Amount struct {
+	Units    *big.Int // in the token's smallest unit
+	Decimals int
+}
+
+// Of returns units of the token as an amount.
+func (t Token) Of(units *big.Int) Amount { return Amount{Units: units, Decimals: t.Decimals} }
+
+// Zero says whether there is nothing.
+func (a Amount) Zero() bool { return a.Units.Sign() == 0 }
+
+// String writes the exact amount, such as "1234.5".
+func (a Amount) String() string {
+	whole, rest := a.split()
+	if rest = strings.TrimRight(rest, "0"); rest != "" {
+		return whole + "." + rest
+	}
+	return whole
+}
+
+// MarshalText makes amounts exact text in JSON, because JSON numbers lose digits.
+func (a Amount) MarshalText() ([]byte, error) { return []byte(a.String()), nil }
+
+// Short writes the amount for people, such as "1,234.50". It cuts extra decimals and never rounds up.
+func (a Amount) Short() string {
+	whole, rest := a.split()
+	sign := ""
+	if strings.HasPrefix(whole, "-") {
+		sign, whole = "-", whole[1:]
+	}
+	for i := len(whole) - 3; i > 0; i -= 3 {
+		whole = whole[:i] + "," + whole[i:]
+	}
+	return sign + whole + "." + (rest + "00")[:2]
+}
+
+// split returns the digits before and after the decimal point.
+func (a Amount) split() (whole, rest string) {
+	digits := new(big.Int).Abs(a.Units).String()
+	if missing := a.Decimals + 1 - len(digits); missing > 0 {
+		digits = strings.Repeat("0", missing) + digits
+	}
+	whole, rest = digits[:len(digits)-a.Decimals], digits[len(digits)-a.Decimals:]
+	if a.Units.Sign() < 0 {
+		whole = "-" + whole
+	}
+	return whole, rest
+}
+
+// Holding is an amount of another token seen in a linked wallet.
+type Holding struct {
+	Token  Token  `json:"token"`
+	Wallet string `json:"wallet"`
+	Amount Amount `json:"amount"`
+}
+
+// Loans is what a product that lends through pools says about its loans.
+type Loans struct {
+	Owing       int    `json:"pools_owing"`    // pools with a loan not fully repaid
+	Owed        Amount `json:"owed"`           // what those pools are still owed, without interest
+	PastEnd     int    `json:"pools_past_end"` // of those, pools past their end date
+	PastEndOwed Amount `json:"past_end_owed"`
+	Repaid      Amount `json:"repaid"`
+}
+
+// Report is what the checker found out about one vault. Every amount was true at the same moment.
+type Report struct {
+	ID       string    `json:"id"`
+	Name     string    `json:"name"`
+	Manager  string    `json:"manager"`
+	Contract string    `json:"contract"`
+	Ledger   uint32    `json:"ledger"`
+	Time     time.Time `json:"time"` // when the check was made, by the network's clock
+	Asset    Token     `json:"asset"`
+
+	Claimed    Amount `json:"claimed"`
+	InContract Amount `json:"in_contract"`
+	InWallets  Amount `json:"in_wallets"` // the vault's own asset, in wallets its contract names
+	NotShown   Amount `json:"not_shown"`  // set by Finish
+
+	Wallets  []string  `json:"wallets"`
+	AlsoSeen []Holding `json:"also_seen"` // other tokens in those wallets, which we do not put a price on
+	Loans    *Loans    `json:"loans,omitempty"`
+}
+
+// Finish works out what is not shown: the claim, less everything seen in the vault's own asset. It is never below
+// zero, because a wallet may hold more than this vault's money.
+func (r *Report) Finish() {
+	left := new(big.Int).Sub(r.Claimed.Units, r.InContract.Units)
+	left.Sub(left, r.InWallets.Units)
+	if left.Sign() < 0 {
+		left.SetInt64(0)
+	}
+	r.NotShown = r.Asset.Of(left)
+}
