@@ -109,6 +109,10 @@ type Report struct {
 	Ledger   uint32    `json:"ledger"`
 	Time     time.Time `json:"time"` // when the check was made, by the network's clock
 	Asset    Token     `json:"asset"`
+	Code     string    `json:"code"` // hash of the code the vault ran then
+	// CodeChanged says that is not the code its registry entry was written against, so what the entry says about the
+	// vault may no longer be true.
+	CodeChanged bool `json:"code_changed"`
 
 	Claimed    Amount `json:"claimed"`
 	InContract Amount `json:"in_contract"`

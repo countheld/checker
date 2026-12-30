@@ -45,6 +45,8 @@ Example Vault, by Example Labs
 - **Borrowed** is what those wallets owe [Blend](https://www.blend.capital) lending pools in the vault's own asset.
   Borrowed money has to be paid back, so it is taken off what was seen. The line appears only when there is a loan.
 - **Not shown** is the rest. It may be invested somewhere this program cannot see. It does not mean the money is gone.
+- A vault can be given new code. If it no longer runs the code its registry entry was written against, the report says
+  so: the reading may then miss something.
 - **Also seen** is other tokens in those wallets, or put into the pools by them. We show the amount and put no price
   on it.
 - **Also borrowed** is other tokens those wallets owe the pools, shown the same way.

@@ -178,3 +178,19 @@ func TestJSONKeepsEveryDigit(t *testing.T) {
 		t.Errorf("a vault where nobody sets an amount has one: %s", out)
 	}
 }
+
+func TestTheTextSaysWhenTheCodeChanged(t *testing.T) {
+	token := Token{Symbol: "USDC", Decimals: 2}
+	zero := token.Of(new(big.Int))
+	r := Report{Name: "A", Manager: "M", Asset: token, Claimed: zero, InContract: zero, InWallets: zero, InOthers: zero, Borrowed: zero, NotShown: zero}
+	for _, changed := range []bool{false, true} {
+		r.CodeChanged = changed
+		var out strings.Builder
+		if err := r.Write(&out); err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(out.String(), "code has changed") != changed {
+			t.Errorf("changed %v, printed:\n%s", changed, out.String())
+		}
+	}
+}

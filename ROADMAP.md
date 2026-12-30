@@ -15,3 +15,4 @@
 - [ ] 1.11 A second version of the Blend pool code, used by two small pools. Until it is checked, that money is "not shown"
 - [x] 1.12 The part of a claim that the vault's operator can set, and when it was last set (30 Dec 2026)
 - [x] 1.13 What linked wallets have put into the three Blend pools (30 Dec 2026)
+- [x] 1.14 Saying when a vault no longer runs the code its entry was written against (30 Dec 2026)

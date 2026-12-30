@@ -41,7 +41,27 @@ func check(t *testing.T, s *fakerpc.Server, reader string, tokens ...string) (re
 	t.Helper()
 	c := chain.New(s.URL, 0)
 	defer c.Close()
+	if _, ok := s.Contracts[vault]; !ok {
+		s.Contracts[vault] = nil
+	}
 	return Read(t.Context(), c, registry.Vault{ID: "a", Name: "A", Manager: "M", Contract: vault, Reader: reader, WalletTokens: tokens})
+}
+
+func TestACodeChangeIsSaid(t *testing.T) {
+	s := upshift(t)
+	c := chain.New(s.URL, 0)
+	defer c.Close()
+	entry := registry.Vault{ID: "a", Name: "A", Manager: "M", Contract: vault, Reader: "upshift", Code: knownUpshift.HexString()}
+	for _, want := range []bool{false, true} {
+		r, err := Read(t.Context(), c, entry)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if r.CodeChanged != want || r.Code != s.Code[vault].HexString() {
+			t.Errorf("code %s, changed %v, want changed %v", r.Code, r.CodeChanged, want)
+		}
+		s.Code[vault] = xdr.Hash{9}
+	}
 }
 
 func amounts(t *testing.T, r report.Report, claimed, inContract, inWallets, notShown string) {

@@ -11,6 +11,9 @@ import (
 func (r Report) Write(w io.Writer) error {
 	p := &printer{w: w}
 	p.line("%s, by %s", r.Name, r.Manager)
+	if r.CodeChanged {
+		p.line("  The vault's code has changed since its registry entry was written.")
+	}
 	p.row("Claimed", "%18s %s", r.Claimed.Short(), r.Asset.Symbol)
 	p.row("In the contract", "%18s", r.InContract.Short())
 	p.row("In linked wallets", "%18s", r.InWallets.Short())

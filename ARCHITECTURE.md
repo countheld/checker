@@ -50,6 +50,8 @@ operator can set).
 
 Anyone can deploy a contract that says anything, so some answers are believed only from code that has been read.
 
+- **The vault's own code** is compared with the hash in its registry entry. A difference does not stop the reading,
+  but the report says so.
 - **A lending pool** is believed only if it runs the Blend V2 pool code, told by its hash. The factory is not asked,
   because a newer factory makes pools with the same code that the older one does not know.
 - **A date for an operator's setting** comes from events, and only for two versions of Upshift's code, told by hash.
