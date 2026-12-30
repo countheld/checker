@@ -7,10 +7,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"math/big"
 	"net/http"
 	"regexp"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/stellar/go-stellar-sdk/clients/rpcclient"
@@ -170,7 +172,26 @@ const (
 	noAccount   = "6"  // the account does not exist, which is how it shows for the network's own coin
 )
 
-// Balance reads how much of a token an address holds.
+// unlimited is what a Stellar asset's contract says its issuer holds: the largest number it has.
+var unlimited = big.NewInt(math.MaxInt64)
+
+// StellarAsset says which Stellar asset a token is, as "code:issuer" or "native", or nothing for a token that runs its
+// own code. Only the network's own contract for an asset can be believed about this: any other can answer with any name.
+func (c *Client) StellarAsset(ctx context.Context, token string) (string, error) {
+	instances, _, err := c.instances(ctx, []string{token})
+	if err != nil {
+		return "", err
+	}
+	if instances[token].Executable.Type != xdr.ContractExecutableTypeContractExecutableStellarAsset {
+		return "", nil
+	}
+	var name string
+	_, err = c.Text(&name, token, "name")(ctx)
+	return name, err
+}
+
+// Balance reads how much of a token an address holds. The issuer of a Stellar asset holds none of it, whatever the
+// asset's contract says.
 func (c *Client) Balance(into **big.Int, token, holder string) Read {
 	return func(ctx context.Context) (Seen, error) {
 		who, err := AddressValue(holder)
@@ -180,6 +201,15 @@ func (c *Client) Balance(into **big.Int, token, holder string) Read {
 		seen, err := c.Number(into, token, "balance", who)(ctx)
 		if err == nil && (*into).Sign() < 0 {
 			return Seen{}, fmt.Errorf("balance on %s: %s has %s, which is below zero", token, holder, *into)
+		}
+		if err == nil && (*into).Cmp(unlimited) == 0 {
+			asset, err := c.StellarAsset(ctx, token)
+			if err != nil {
+				return Seen{}, err
+			}
+			if _, issuer, ok := strings.Cut(asset, ":"); ok && issuer == holder {
+				*into = new(big.Int)
+			}
 		}
 		var refused *RefusedError
 		if !errors.As(err, &refused) || (refused.Code != noTrustline && refused.Code != noAccount) {

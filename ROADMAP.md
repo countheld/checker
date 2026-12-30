@@ -19,3 +19,4 @@
 - [x] 1.15 Counting only a vault's own part of a strategy that others share (30 Dec 2026)
 - [x] 1.16 Not counting a contract named as a wallet, and refusing amounts below zero (30 Dec 2026)
 - [x] 1.17 Saying which token a vault is counted in, not only its symbol (30 Dec 2026)
+- [x] 1.18 Counting nothing for a token's issuer named as a wallet (30 Dec 2026)

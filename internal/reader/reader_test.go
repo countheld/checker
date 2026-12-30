@@ -1,6 +1,7 @@
 package reader
 
 import (
+	"math"
 	"slices"
 	"strings"
 	"testing"
@@ -212,5 +213,32 @@ func TestAnAmountBelowZeroIsAnError(t *testing.T) {
 		if r, err := check(t, s, "upshift", other); err == nil || !strings.Contains(err.Error(), "below zero") {
 			t.Errorf("%q: got %+v, %v", question, r, err)
 		}
+	}
+}
+
+// A Stellar asset's contract says its issuer holds the largest number there is. Anyone can name the issuer as a wallet.
+func TestTheIssuerHoldsNoneOfItsOwnToken(t *testing.T) {
+	s := upshift(t)
+	say(s, vault+" get_subaccounts", fakerpc.List(fakerpc.Address(wallet), fakerpc.Address(second), fakerpc.Address(issuer)))
+	say(s, usdc+" balance "+issuer, fakerpc.Number(math.MaxInt64))
+	say(s, other+" balance "+issuer, fakerpc.Number(math.MaxInt64))
+	lendingPools(s, wallet, second, issuer)
+	r, err := check(t, s, "upshift", other)
+	if err != nil {
+		t.Fatal(err)
+	}
+	amounts(t, r, "1000", "100.5", "200", "699.5")
+	if len(r.AlsoSeen) != 1 || r.AlsoSeen[0].Wallet != second {
+		t.Errorf("also seen: %+v", r.AlsoSeen)
+	}
+}
+
+// Someone else can really hold that many, when the issuer sent them all.
+func TestOnlyTheIssuerIsTakenToHoldNone(t *testing.T) {
+	s := upshift(t)
+	say(s, usdc+" balance "+wallet, fakerpc.Number(math.MaxInt64))
+	r, err := check(t, s, "upshift")
+	if err != nil || r.InWallets.String() != "92233720368547758.07" {
+		t.Errorf("got %s, %v", r.InWallets, err)
 	}
 }
