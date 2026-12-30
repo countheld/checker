@@ -2,6 +2,7 @@ package chain
 
 import (
 	"context"
+	"errors"
 	"io"
 	"net/http"
 	"strings"
@@ -9,6 +10,9 @@ import (
 	"testing/synctest"
 	"time"
 )
+
+// dropped is the status that stands for a connection that broke before any answer came.
+const dropped = 0
 
 // server answers with one status after another, and remembers when it was asked and what was sent.
 type server struct {
@@ -24,6 +28,9 @@ func (s *server) RoundTrip(r *http.Request) (*http.Response, error) {
 	status := s.statuses[min(len(s.at), len(s.statuses)-1)]
 	s.at = append(s.at, time.Since(s.start))
 	s.bodies = append(s.bodies, string(body))
+	if status == dropped {
+		return nil, errors.New("connection reset")
+	}
 	resp := &http.Response{StatusCode: status, Header: http.Header{}, Body: http.NoBody}
 	if s.retry != "" {
 		resp.Header.Set("Retry-After", s.retry)
@@ -49,6 +56,8 @@ func TestPolite(t *testing.T) {
 	}{
 		"answered at once":         {server{statuses: []int{200}}, 200, []time.Duration{0}},
 		"busy twice":               {server{statuses: []int{busy, busy, 200}}, 200, []time.Duration{0, 2 * time.Second, 6 * time.Second}},
+		"down for a moment":        {server{statuses: []int{502, 503, 504, 200}}, 200, []time.Duration{0, 2 * time.Second, 6 * time.Second, 14 * time.Second}},
+		"the connection drops":     {server{statuses: []int{dropped, 200}}, 200, []time.Duration{0, 2 * time.Second}},
 		"the server says how long": {server{statuses: []int{busy, 200}, retry: "7"}, 200, []time.Duration{0, 7 * time.Second}},
 		"far too long":             {server{statuses: []int{busy, 200}, retry: "9999"}, 200, []time.Duration{0, longestWait}},
 		"another error":            {server{statuses: []int{500}}, 500, []time.Duration{0}},
@@ -75,8 +84,17 @@ func TestPoliteGivesUp(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		s := server{statuses: []int{http.StatusTooManyRequests}}
 		status, err := ask(t.Context(), &polite{next: &s, wait: time.Second})
-		if err != nil || status != http.StatusTooManyRequests || len(s.at) != maxRefusals+1 {
+		if err != nil || status != http.StatusTooManyRequests || len(s.at) != maxRetries+1 {
 			t.Fatalf("got %d, %v after %d requests", status, err, len(s.at))
+		}
+	})
+}
+
+func TestPoliteGivesUpOnAConnectionThatKeepsDropping(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		s := server{statuses: []int{dropped}}
+		if _, err := ask(t.Context(), &polite{next: &s, wait: time.Second}); err == nil || len(s.at) != maxRetries+1 {
+			t.Fatalf("got %v after %d requests", err, len(s.at))
 		}
 	})
 }

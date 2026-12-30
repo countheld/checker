@@ -7,37 +7,41 @@ import (
 	"time"
 )
 
-// polite spaces requests out, and waits when the server says it was asked too much. Free servers turn away bursts.
+// polite spaces requests out, and asks again when a request fails in a way that passes: the server says it was asked too
+// much, it is down for a moment, or the connection drops. Free servers turn away bursts. Every request the checker
+// makes only reads, so asking again does no harm.
 type polite struct {
 	next http.RoundTripper
 	gap  time.Duration // least time between two requests
-	wait time.Duration // first wait after "too many requests"; it doubles each time
+	wait time.Duration // first wait before asking again; it doubles each time
 
 	mu   sync.Mutex
 	turn time.Time // when the next request may go
 }
 
 const (
-	maxRefusals = 5
+	maxRetries  = 5
 	longestWait = 30 * time.Second
 )
 
-// RoundTrip sends one request, again if the server was too busy to answer it.
+// RoundTrip sends one request, again while it fails in a way that passes.
 func (p *polite) RoundTrip(r *http.Request) (*http.Response, error) {
 	wait := p.wait
-	for refusals := 0; ; refusals++ {
+	for tries := 0; ; tries++ {
 		if err := sleep(r, p.reserve()); err != nil {
 			return nil, err
 		}
 		resp, err := p.next.RoundTrip(r)
-		if err != nil || resp.StatusCode != http.StatusTooManyRequests || refusals == maxRefusals || r.GetBody == nil {
+		if !passing(r, resp, err) || tries == maxRetries || r.GetBody == nil {
 			return resp, err
 		}
 		pause := wait
-		if seconds, err := strconv.Atoi(resp.Header.Get("Retry-After")); err == nil && seconds > 0 {
-			pause = min(time.Duration(seconds)*time.Second, longestWait)
+		if err == nil {
+			if seconds, err := strconv.Atoi(resp.Header.Get("Retry-After")); err == nil && seconds > 0 {
+				pause = min(time.Duration(seconds)*time.Second, longestWait)
+			}
+			resp.Body.Close()
 		}
-		resp.Body.Close()
 		p.holdOff(pause)
 		wait *= 2
 
@@ -49,6 +53,18 @@ func (p *polite) RoundTrip(r *http.Request) (*http.Response, error) {
 		r = r.Clone(r.Context())
 		r.Body = body
 	}
+}
+
+// passing says whether a failed request is worth sending again.
+func passing(r *http.Request, resp *http.Response, err error) bool {
+	if err != nil {
+		return r.Context().Err() == nil // not when we ran out of time ourselves
+	}
+	switch resp.StatusCode {
+	case http.StatusTooManyRequests, http.StatusBadGateway, http.StatusServiceUnavailable, http.StatusGatewayTimeout:
+		return true
+	}
+	return false
 }
 
 // reserve takes the next free turn and says how long to wait for it.

@@ -62,7 +62,7 @@ A vault's own claim is not believed or doubted. It is the thing being compared.
 
 ## Limits that come from the server
 
-- The public server refuses bursts, so requests are 250 ms apart and a refusal is waited out.
+- The public server refuses bursts, so requests are 250 ms apart. A refusal, a dropped connection or a short outage is waited out and the request sent again, up to five times.
 - One request can ask about 200 contracts at most. A vault with more pools than that cannot be read yet.
 - Events are kept for some days only. Older than that, the report says "not set since" a date.
 - Each vault has two minutes.
