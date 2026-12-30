@@ -242,3 +242,15 @@ func TestOnlyTheIssuerIsTakenToHoldNone(t *testing.T) {
 		t.Errorf("got %s, %v", r.InWallets, err)
 	}
 }
+
+// An entry can list the vault's own token among those to look for. Its balances are already counted.
+func TestTheVaultsOwnTokenIsNotAlsoSeen(t *testing.T) {
+	r, err := check(t, upshift(t), "upshift", usdc, other)
+	if err != nil {
+		t.Fatal(err)
+	}
+	amounts(t, r, "1000", "100.5", "200", "699.5")
+	if len(r.AlsoSeen) != 1 || r.AlsoSeen[0].Token.Symbol != "OTH" {
+		t.Errorf("also seen: %+v", r.AlsoSeen)
+	}
+}
