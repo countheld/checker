@@ -1,4 +1,13 @@
-# Countheld checker
+# Countheld checker: what a Stellar vault says it holds, and what the chain shows
+
+[![Built for Stellar](https://img.shields.io/badge/built%20for-Stellar-000000?logo=stellar&logoColor=white)](https://stellar.org)
+[![Soroban](https://img.shields.io/badge/reads-Soroban%20vaults-7B61FF)](https://developers.stellar.org/docs/build/smart-contracts/overview)
+[![CI](https://github.com/countheld/checker/actions/workflows/ci.yml/badge.svg)](https://github.com/countheld/checker/actions/workflows/ci.yml)
+![Network](https://img.shields.io/badge/network-Stellar%20mainnet%2C%20read%20only-blue)
+![Status](https://img.shields.io/badge/status-early%2C%20not%20audited-orange)
+[![Licence](https://img.shields.io/badge/licence-MIT-lightgrey)](LICENSE)
+
+**Built for Stellar.** **Documentation:** [Run it](#run-it) · [What it shows](#what-it-shows) · [Limits](#what-it-cannot-see) · [Second check](docs/second-check.md) · [Roadmap](ROADMAP.md) · [Contribute](CONTRIBUTING.md) · [Security](SECURITY.md)
 
 Shows what a Stellar vault says it holds next to what the chain shows.
 
