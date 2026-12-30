@@ -115,21 +115,6 @@ func span(seen []Seen) (first, last uint32) {
 	return first, last
 }
 
-// Time reads when the latest ledger closed.
-func (c *Client) Time(into *time.Time) Read {
-	return func(ctx context.Context) (Seen, error) {
-		latest, err := c.rpc.GetLatestLedger(ctx)
-		if err != nil {
-			return Seen{}, fmt.Errorf("asking for the latest ledger: %w", err)
-		}
-		if latest.LedgerCloseTime <= 0 {
-			return Seen{}, errors.New("the RPC server gave no ledger time")
-		}
-		*into = time.Unix(latest.LedgerCloseTime, 0).UTC()
-		return Seen{Ledger: latest.Sequence}, nil
-	}
-}
-
 // Answer reads a contract function and decodes what it returns.
 func Answer[T any](c *Client, into *T, decode func(xdr.ScVal) (T, error), contract, function string, args ...xdr.ScVal) Read {
 	return func(ctx context.Context) (Seen, error) {

@@ -121,8 +121,6 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 	var result map[string]any
 	var err error
 	switch request.Method {
-	case "getLatestLedger":
-		result = map[string]any{"sequence": ledger, "closeTime": strconv.FormatInt(s.Time, 10)}
 	case "simulateTransaction":
 		result, err = s.simulate(request.Params.Transaction)
 	case "getLedgerEntries":

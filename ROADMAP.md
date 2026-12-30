@@ -21,3 +21,4 @@
 - [x] 1.17 Saying which token a vault is counted in, not only its symbol (30 Dec 2026)
 - [x] 1.18 Counting nothing for a token's issuer named as a wallet (30 Dec 2026)
 - [x] 1.19 Asking the strategy what it holds for a vault, not only the vault (30 Dec 2026)
+- [x] 1.20 A report's time is when its own ledger closed (30 Dec 2026)

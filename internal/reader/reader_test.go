@@ -163,6 +163,16 @@ func TestWhichTokenIsCounted(t *testing.T) {
 	}
 }
 
+// The time on a report is when its ledger closed, so that one can be checked against the other.
+func TestTheTimeIsThatOfTheLedger(t *testing.T) {
+	s := upshift(t)
+	s.Ledger = func(int) uint32 { return 50 }
+	r, err := check(t, s, "upshift")
+	if err != nil || r.Ledger != 50 || !r.Time.Equal(s.ClosedAt(50)) {
+		t.Errorf("ledger %d at %v, %v", r.Ledger, r.Time, err)
+	}
+}
+
 func TestStrangeDecimalsAreRefused(t *testing.T) {
 	s := upshift(t)
 	aToken(s, usdc, "USDC", 39)

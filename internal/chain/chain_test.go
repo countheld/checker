@@ -234,15 +234,21 @@ func TestAddresses(t *testing.T) {
 	}
 }
 
-func TestTime(t *testing.T) {
+func TestClosedByWaitsForAServerThatIsBehind(t *testing.T) {
 	s, c := start(t)
-	var at time.Time
-	if err := c.All(t.Context(), c.Time(&at)); err != nil || at.Unix() != s.Time {
+	c.pause = time.Millisecond
+	s.Ledger = func(request int) uint32 {
+		if request == 2 { // the first time the ledger itself is asked for
+			return 99
+		}
+		return 100
+	}
+	if at, err := c.ClosedBy(t.Context(), 100); err != nil || !at.Equal(s.ClosedAt(100)) {
 		t.Fatalf("got %v, %v", at, err)
 	}
-	s.Time = 0
-	if err := c.All(t.Context(), c.Time(&at)); err == nil {
-		t.Fatal("no error for a missing time")
+	s.Ledger = func(int) uint32 { return 99 }
+	if at, err := c.ClosedBy(t.Context(), 100); err == nil {
+		t.Fatalf("no error for a ledger the server never has, and got %v", at)
 	}
 }
 

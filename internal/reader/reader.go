@@ -67,7 +67,7 @@ func Read(ctx context.Context, c *chain.Client, v registry.Vault) (report.Report
 	// The entry may name the vault's own token too. Those balances are already counted.
 	tokens := slices.DeleteFunc(slices.Clone(v.WalletTokens), func(token string) bool { return token == at.asset })
 	others := make([]report.Token, len(tokens))
-	reads := append([]chain.Read{c.Time(&r.Time)}, describe(c, at.asset, &r.Asset)...)
+	reads := describe(c, at.asset, &r.Asset)
 	for i, token := range tokens {
 		reads = append(reads, describe(c, token, &others[i])...)
 	}
@@ -82,6 +82,9 @@ func Read(ctx context.Context, c *chain.Client, v registry.Vault) (report.Report
 		return report.Report{}, err
 	}
 	if err := count(ctx, c, at, others, kept, &r); err != nil {
+		return report.Report{}, err
+	}
+	if r.Time, err = c.ClosedBy(ctx, r.Ledger); err != nil {
 		return report.Report{}, err
 	}
 	if at.byHand != nil && at.byHand.when != nil {

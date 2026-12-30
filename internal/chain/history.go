@@ -56,6 +56,22 @@ func (c *Client) ClosedBy(ctx context.Context, ledger uint32) (time.Time, error)
 	if ledger < start {
 		return startClosedBy, nil
 	}
+	// A public server is several machines, and the one asked now may be a little behind the one that was asked before.
+	for try := 1; ; try++ {
+		at, err := c.closed(ctx, ledger)
+		if err == nil || try == maxTries {
+			return at, err
+		}
+		select {
+		case <-ctx.Done():
+			return time.Time{}, ctx.Err()
+		case <-time.After(c.pause):
+		}
+	}
+}
+
+// closed asks when one ledger closed.
+func (c *Client) closed(ctx context.Context, ledger uint32) (time.Time, error) {
 	resp, err := c.rpc.GetLedgers(ctx, protocol.GetLedgersRequest{
 		StartLedger: ledger, Pagination: &protocol.LedgerPaginationOptions{Limit: 1},
 	})
