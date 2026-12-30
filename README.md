@@ -91,6 +91,8 @@ The vaults come from the [registry](https://github.com/countheld/registry). To u
 ## What it cannot see
 
 - Money on other chains, in banks, or in contracts that the vault's own contract does not name.
+- Whether the server it asks is telling the truth. Every answer comes from one Stellar RPC server. `-rpc` names
+  another, to compare.
 - Money in a kind of contract it does not know yet. That stays under "not shown".
 - Loans and deposits of linked wallets outside three Blend V2 pools (Fixed, Fixed v2.1 and YieldBlox). A wallet that
   borrowed anywhere else looks as if it owes nothing.
