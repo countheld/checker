@@ -65,6 +65,9 @@ func upshift(t *testing.T) *fakerpc.Server {
 	say(s, other+" balance "+wallet, fakerpc.Number(0))
 	say(s, other+" balance "+second, fakerpc.Number(1500))
 	lendingPools(s, wallet, second)
+	s.Contracts[vault] = nil
+	s.Code[vault] = knownUpshift
+	say(s, vault+" get_deployed_assets", fakerpc.Number(89950))
 	return s
 }
 

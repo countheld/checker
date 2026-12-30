@@ -29,13 +29,15 @@ func twoVaults(t *testing.T) (url string, vaults []registry.Vault) {
 	s := fakerpc.New(t)
 	good, bad, token := fakerpc.Contract(1), fakerpc.Contract(2), fakerpc.Contract(3)
 	s.Calls = map[string]fakerpc.Answer{
-		token + " symbol":          {Value: fakerpc.Text("USDC")},
-		token + " decimals":        {Value: fakerpc.U32(2)},
-		good + " query_asset":      {Value: fakerpc.Address(token)},
-		good + " get_subaccounts":  {Value: fakerpc.List()},
-		good + " total_assets":     {Value: fakerpc.Number(500)},
-		token + " balance " + good: {Value: fakerpc.Number(500)},
+		token + " symbol":             {Value: fakerpc.Text("USDC")},
+		token + " decimals":           {Value: fakerpc.U32(2)},
+		good + " query_asset":         {Value: fakerpc.Address(token)},
+		good + " get_subaccounts":     {Value: fakerpc.List()},
+		good + " total_assets":        {Value: fakerpc.Number(500)},
+		good + " get_deployed_assets": {Value: fakerpc.Number(0)},
+		token + " balance " + good:    {Value: fakerpc.Number(500)},
 	}
+	s.Contracts[good] = nil
 	return s.URL, []registry.Vault{
 		{ID: "bad", Name: "Bad", Manager: "M", Contract: bad, Reader: "upshift"},
 		{ID: "good", Name: "Good", Manager: "M", Contract: good, Reader: "upshift"},

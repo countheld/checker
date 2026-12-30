@@ -103,21 +103,11 @@ func (c *Client) Code(into *map[string]string, contracts ...string) Read {
 func (c *Client) instances(ctx context.Context, contracts []string) (map[string]xdr.ScContractInstance, uint32, error) {
 	keys := make([]string, len(contracts))
 	for i, contract := range contracts {
-		address, err := AddressValue(contract)
+		key, err := instanceKey(contract)
 		if err != nil {
 			return nil, 0, err
 		}
-		keys[i], err = xdr.MarshalBase64(xdr.LedgerKey{
-			Type: xdr.LedgerEntryTypeContractData,
-			ContractData: &xdr.LedgerKeyContractData{
-				Contract:   *address.Address,
-				Key:        xdr.ScVal{Type: xdr.ScValTypeScvLedgerKeyContractInstance},
-				Durability: xdr.ContractDataDurabilityPersistent,
-			},
-		})
-		if err != nil {
-			return nil, 0, err
-		}
+		keys[i] = key
 	}
 	resp, err := c.rpc.GetLedgerEntries(ctx, protocol.GetLedgerEntriesRequest{Keys: keys})
 	if err != nil {
@@ -145,6 +135,22 @@ func (c *Client) instances(ctx context.Context, contracts []string) (map[string]
 		}
 	}
 	return found, resp.LatestLedger, nil
+}
+
+// instanceKey is the name of a contract's main entry in the ledger.
+func instanceKey(contract string) (string, error) {
+	address, err := AddressValue(contract)
+	if err != nil {
+		return "", err
+	}
+	return xdr.MarshalBase64(xdr.LedgerKey{
+		Type: xdr.LedgerEntryTypeContractData,
+		ContractData: &xdr.LedgerKeyContractData{
+			Contract:   *address.Address,
+			Key:        xdr.ScVal{Type: xdr.ScValTypeScvLedgerKeyContractInstance},
+			Durability: xdr.ContractDataDurabilityPersistent,
+		},
+	})
 }
 
 // byName keeps the entries whose key is a name: either a symbol, or a list holding only a symbol.

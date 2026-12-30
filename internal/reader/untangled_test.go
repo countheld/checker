@@ -13,7 +13,7 @@ func TestUntangled(t *testing.T) {
 	s := fakerpc.New(t)
 	aToken(s, usdc, "USDC", 2)
 	name := func(n string) xdr.ScVal { return fakerpc.List(fakerpc.Symbol(n)) }
-	s.Contracts[vault] = fakerpc.Pairs(name("AssetAddress"), fakerpc.Address(usdc), name("Treasury"), fakerpc.Address(wallet))
+	s.Contracts[vault] = fakerpc.Pairs(name("AssetAddress"), fakerpc.Address(usdc), name("Treasury"), fakerpc.Address(wallet), name("TotalAssets"), fakerpc.Number(5000))
 	say(s, vault+" total_assets", fakerpc.Number(5000))
 	say(s, usdc+" balance "+vault, fakerpc.Number(0))
 	say(s, usdc+" balance "+wallet, fakerpc.Number(4000))

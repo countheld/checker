@@ -13,3 +13,4 @@
 - [x] 1.9 DeFindex vaults that lend through Blend (26 Dec 2026)
 - [x] 1.10 What linked wallets have borrowed from three Blend pools (30 Dec 2026)
 - [ ] 1.11 A second version of the Blend pool code, used by two small pools. Until it is checked, that money is "not shown"
+- [x] 1.12 The part of a claim that the vault's operator can set, and when it was last set (30 Dec 2026)

@@ -3,6 +3,8 @@ package report
 import (
 	"fmt"
 	"io"
+	"strings"
+	"time"
 )
 
 // Write prints the report for people.
@@ -23,6 +25,17 @@ func (r Report) Write(w io.Writer) error {
 	for _, h := range r.AlsoOwed {
 		p.row("  also borrowed", "%18s %s, no price", h.Amount.Short(), h.Token.Symbol)
 	}
+	if h := r.ByHand; h != nil {
+		p.row("Operator can set", "%18s", h.Amount.Short())
+		switch {
+		case h.LastSet != nil:
+			p.row("  last set", "%s, %s", day(h.LastSet.At), moved(h.LastSet.Change))
+		case h.NotSetSince != nil:
+			p.row("  not set since", "%s", day(*h.NotSetSince))
+		default:
+			p.row("  last set", "not known: the contract runs code we have not read")
+		}
+	}
 	if l := r.Loans; l != nil {
 		p.row("Loans", "%d pools still owed %s", l.Owing, l.Owed.Short())
 		p.row("  past end date", "%d pools, %s", l.PastEnd, l.PastEndOwed.Short())
@@ -30,6 +43,20 @@ func (r Report) Write(w io.Writer) error {
 	}
 	p.row("Ledger", "%d, %s", r.Ledger, r.Time.Format("2 Jan 2006 15:04 UTC"))
 	return p.err
+}
+
+// day writes a date.
+func day(t time.Time) string { return t.Format("2 Jan 2006") }
+
+// moved writes how far a setting moved a number.
+func moved(change Amount) string {
+	switch change.Units.Sign() {
+	case 1:
+		return "up " + change.Short()
+	case -1:
+		return "down " + strings.TrimPrefix(change.Short(), "-")
+	}
+	return "to the same number"
 }
 
 // bound says which way the tokens we did not price would move the number: what was seen would bring it down, and what

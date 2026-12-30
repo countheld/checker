@@ -31,6 +31,20 @@ The Meru vaults earn interest all the time and the two readings were minutes apa
 For the two Meru vaults we also asked the lending pools directly. Each pool held at least as much for the vault's
 strategy as the vault says it lent. Other vaults share the same strategies, so the pools hold more.
 
+## What the operator can set
+
+Added on 30 Dec 2026. The checker's numbers were compared with a reading made with Stellar's JavaScript library, from
+the same server.
+
+| Vault | What was compared | Both readings | Same? |
+|---|---|---|---|
+| earnUSDC | Operator can set | 35,741,638.59 | Yes |
+| | Last set | 28 Dec 2026 16:33 UTC, up 23,095.53 | Yes |
+| earnXLM | Operator can set | 37,799,469.45 | Yes |
+| | Last set | 28 Dec 2026 16:34 UTC, up 5,939.97 | Yes |
+| Sentora USDC | Operator can set | 0 | Yes |
+| USDyc | Operator can set | 151,546.31 | Yes |
+
 ## What was not checked twice
 
 - The balances of DeFa's separate pools, and the sums of what they are still owed.

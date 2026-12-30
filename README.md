@@ -32,6 +32,8 @@ Example Vault, by Example Labs
   In other contracts       150,000.00
   Not shown                500,000.00 at most, before the tokens below
     also seen              400,000.00 ABC, no price
+  Operator can set         900,000.00
+    last set         25 Dec 2026, up 5,000.00
   Ledger             66200451, 26 Dec 2026 14:01 UTC
 ```
 
@@ -47,6 +49,16 @@ Example Vault, by Example Labs
 - **Also borrowed** is other tokens those wallets owe the pools, shown the same way.
 
 Vaults that lend also show what is still owed to them.
+
+Some totals rest on a number the vault's operator can set, rather than one a contract works out. It is shown as
+**Operator can set**, with when it was last set:
+
+- For Upshift's vaults it is the amount counted as sent out. Moving money to or from linked wallets changes it too.
+  **Last set** is the newest time the operator set it, and how far that moved it.
+- For Untangled's vault it is the whole total.
+
+A public server keeps only a few days of history. When the number was not set in that time, it says **not set since**
+a date. When a vault runs code we have not read, it says the date is not known.
 
 ## Run it
 

@@ -86,6 +86,20 @@ type Loans struct {
 	Repaid      Amount `json:"repaid"`
 }
 
+// ByHand is the part of the claim that is a number the vault's operator can set, rather than one a contract works out.
+// At most one of LastSet and NotSetSince is given. Neither is, when the vault runs code we have not read.
+type ByHand struct {
+	Amount      Amount     `json:"amount"`
+	LastSet     *Setting   `json:"last_set,omitempty"`
+	NotSetSince *time.Time `json:"not_set_since,omitempty"`
+}
+
+// Setting is a time the operator set that number.
+type Setting struct {
+	At     time.Time `json:"at"`
+	Change Amount    `json:"change"` // how far it moved, below zero when it went down
+}
+
 // Report is what the checker found out about one vault. Every amount was true at the same moment.
 type Report struct {
 	ID       string    `json:"id"`
@@ -108,6 +122,7 @@ type Report struct {
 	AlsoSeen []Holding `json:"also_seen"` // other tokens in those wallets, which we do not put a price on
 	AlsoOwed []Holding `json:"also_owed"` // other tokens those wallets have borrowed, with no price either
 	Loans    *Loans    `json:"loans,omitempty"`
+	ByHand   *ByHand   `json:"by_hand,omitempty"`
 }
 
 // Finish adds up the places and works out what is not shown: the claim, less everything seen in the vault's own asset,

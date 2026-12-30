@@ -118,6 +118,30 @@ func TestTextSaysWhichWayTheUnpricedTokensCount(t *testing.T) {
 	}
 }
 
+func TestTextSaysWhatTheOperatorCanSet(t *testing.T) {
+	day := time.Date(2026, 12, 28, 16, 33, 0, 0, time.UTC)
+	for want, h := range map[string]ByHand{
+		"last set         28 Dec 2026, up 2.00":   {LastSet: &Setting{At: day, Change: amount(2_0000000)}},
+		"last set         28 Dec 2026, down 2.00": {LastSet: &Setting{At: day, Change: amount(-2_0000000)}},
+		"28 Dec 2026, to the same number":         {LastSet: &Setting{At: day, Change: amount(0)}},
+		"not set since    28 Dec 2026":            {NotSetSince: &day},
+		"not known: the contract runs code":       {},
+	} {
+		r := example()
+		h.Amount = amount(300_0000000)
+		r.ByHand = &h
+		var out bytes.Buffer
+		if err := r.Write(&out); err != nil {
+			t.Fatal(err)
+		}
+		for _, line := range []string{"Operator can set               300.00", want} {
+			if !strings.Contains(out.String(), line) {
+				t.Errorf("%q is not in:\n%s", line, out.String())
+			}
+		}
+	}
+}
+
 type fullDisk struct{ room int }
 
 func (d *fullDisk) Write(p []byte) (int, error) {
@@ -149,5 +173,8 @@ func TestJSONKeepsEveryDigit(t *testing.T) {
 	}
 	if strings.Contains(string(out), "loans") {
 		t.Errorf("a vault that does not lend has loans: %s", out)
+	}
+	if strings.Contains(string(out), "by_hand") {
+		t.Errorf("a vault where nobody sets an amount has one: %s", out)
 	}
 }

@@ -25,6 +25,7 @@ type found struct {
 	wallets []string // wallets the contract names
 	places  []place  // other contracts that hold money for the vault
 	loans   func(now time.Time, asset report.Token) (*report.Loans, error)
+	byHand  *byHand // nil when nobody sets a part of the claim
 }
 
 // place is another contract that says, in its own books, what it holds for the vault.
@@ -73,6 +74,11 @@ func Read(ctx context.Context, c *chain.Client, v registry.Vault) (report.Report
 	if err := count(ctx, c, at, others, owes, &r); err != nil {
 		return report.Report{}, err
 	}
+	if at.byHand != nil && at.byHand.when != nil {
+		if err := at.byHand.when(ctx, r.Ledger, r.Asset, r.ByHand); err != nil {
+			return report.Report{}, err
+		}
+	}
 	if at.loans != nil {
 		if r.Loans, err = at.loans(r.Time, r.Asset); err != nil {
 			return report.Report{}, err
@@ -102,6 +108,9 @@ func count(ctx context.Context, c *chain.Client, at *found, others []report.Toke
 		reads = append(reads, p.reads...)
 	}
 	reads = append(reads, owes.reads(c)...)
+	if at.byHand != nil {
+		reads = append(reads, at.byHand.reads...)
+	}
 	ledger, err := c.OneMoment(ctx, reads...)
 	if err != nil {
 		return err
@@ -110,6 +119,9 @@ func count(ctx context.Context, c *chain.Client, at *found, others []report.Toke
 	r.Claimed = r.Asset.Of(at.claimed)
 	r.InContract = r.Asset.Of(sum(inContract))
 	r.InWallets = r.Asset.Of(sum(inWallets))
+	if at.byHand != nil {
+		r.ByHand = &report.ByHand{Amount: r.Asset.Of(at.byHand.amount())}
+	}
 	borrowed, alsoOwed, err := owes.owed(r.Asset.Contract)
 	if err != nil {
 		return err

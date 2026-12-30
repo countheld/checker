@@ -9,7 +9,9 @@ import (
 	"strconv"
 	"sync"
 	"testing"
+	"time"
 
+	protocol "github.com/stellar/go-stellar-sdk/protocols/rpc"
 	"github.com/stellar/go-stellar-sdk/strkey"
 	"github.com/stellar/go-stellar-sdk/xdr"
 )
@@ -21,6 +23,13 @@ const NoTrustline = "HostError: Error(Contract, #13)\n\nEvent log (newest first)
 type Answer struct {
 	Value xdr.ScVal
 	Fail  string
+}
+
+// Event is something a contract announced, under a name.
+type Event struct {
+	Contract, Name string
+	Ledger         uint32
+	Value          xdr.ScVal
 }
 
 // Server holds what the fake chain says. Set the fields before the first request.
@@ -37,19 +46,37 @@ type Server struct {
 	Code map[string]xdr.Hash
 	// Ledger gives the ledger of each answer, counting requests from 1. When nil, it is always 100.
 	Ledger func(request int) uint32
-	Time   int64
+	Time   int64 // when the latest ledger closed; each earlier one closed LedgerSeconds before the next
+	// Written is the ledger a contract was last written in. When left out, it is 1.
+	Written map[string]uint32
+	// Events are what contracts announced, oldest first.
+	Events []Event
+	// Oldest is the first ledger the server still keeps.
+	Oldest uint32
+	// Window is how many ledgers one request for events looks through. Zero means all of them.
+	Window uint32
+	// Since is how many more ledgers have closed by the time events are asked for.
+	Since uint32
 
 	mu       sync.Mutex
 	requests int
 }
 
+// LedgerSeconds is how long the fake chain takes to close a ledger.
+const LedgerSeconds = 5
+
 // New starts a server that stops when the test ends.
 func New(t *testing.T) *Server {
-	s := &Server{Calls: map[string]Answer{}, Contracts: map[string]*xdr.ScMap{}, Classic: map[string]bool{}, Code: map[string]xdr.Hash{}, Time: 1_800_000_000}
+	s := &Server{Calls: map[string]Answer{}, Contracts: map[string]*xdr.ScMap{}, Classic: map[string]bool{}, Code: map[string]xdr.Hash{}, Written: map[string]uint32{}, Oldest: 1, Time: 1_800_000_000}
 	web := httptest.NewServer(http.HandlerFunc(s.serve))
 	t.Cleanup(web.Close)
 	s.URL = web.URL
 	return s
+}
+
+// ClosedAt is when a ledger closed, while the latest one is 100.
+func (s *Server) ClosedAt(ledger uint32) time.Time {
+	return time.Unix(s.Time-(100-int64(ledger))*LedgerSeconds, 0).UTC()
 }
 
 // Requests is how many questions the server got.
@@ -73,6 +100,15 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 		Params struct {
 			Transaction string   `json:"transaction"`
 			Keys        []string `json:"keys"`
+			StartLedger uint32   `json:"startLedger"`
+			Filters     []struct {
+				ContractIDs []string   `json:"contractIds"`
+				Topics      [][]string `json:"topics"`
+			} `json:"filters"`
+			Pagination struct {
+				Cursor string `json:"cursor"`
+				Limit  int    `json:"limit"`
+			} `json:"pagination"`
 		} `json:"params"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
@@ -88,6 +124,27 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 		result, err = s.simulate(request.Params.Transaction)
 	case "getLedgerEntries":
 		result, err = s.entries(request.Params.Keys)
+	case "getHealth":
+		result = map[string]any{"status": "healthy", "oldestLedger": s.Oldest,
+			"oldestLedgerCloseTime": strconv.FormatInt(s.ClosedAt(s.Oldest).Unix(), 10)}
+	case "getLedgers":
+		start := request.Params.StartLedger
+		if start < s.Oldest || start > ledger {
+			err = fmt.Errorf("ledger %d is not kept", start)
+			break
+		}
+		result = map[string]any{"ledgers": []any{map[string]any{
+			"sequence": start, "ledgerCloseTime": strconv.FormatInt(s.ClosedAt(start).Unix(), 10),
+		}}}
+	case "getEvents":
+		p := request.Params
+		if len(p.Filters) != 1 || len(p.Filters[0].ContractIDs) != 1 || len(p.Filters[0].Topics) != 1 ||
+			len(p.Filters[0].Topics[0]) != 2 || p.Filters[0].Topics[0][1] != "**" {
+			err = fmt.Errorf("events must be asked for by one contract and one name")
+			break
+		}
+		result, err = s.events(p.Filters[0].ContractIDs[0], p.Filters[0].Topics[0][0],
+			p.StartLedger, p.Pagination.Cursor, p.Pagination.Limit, ledger+s.Since)
 	default:
 		err = fmt.Errorf("the checker must only read, and asked for %q", request.Method)
 	}
@@ -134,6 +191,57 @@ func (s *Server) simulate(envelope string) (map[string]any, error) {
 	return map[string]any{"results": []any{map[string]any{"xdr": encoded, "auth": []string{}}}}, nil
 }
 
+// events answers one page: those from start, or after the cursor, looking through at most Window ledgers.
+func (s *Server) events(contract, topic string, start uint32, cursor string, limit int, latest uint32) (map[string]any, error) {
+	after := -1 // the index of the last event already given
+	if cursor != "" {
+		from, err := protocol.ParseCursor(cursor)
+		if err != nil {
+			return nil, err
+		}
+		start, after = from.Ledger, int(from.Event)-1
+	}
+	if start < s.Oldest || start > latest {
+		return nil, fmt.Errorf("ledger %d is not kept", start)
+	}
+	end := latest
+	if s.Window > 0 {
+		end = min(end, start+s.Window)
+	}
+	name, err := xdr.MarshalBase64(Symbol(""))
+	if err != nil {
+		return nil, err
+	}
+	found := []any{}
+	reached := protocol.Cursor{Ledger: end}
+	for i, e := range s.Events {
+		if i <= after || e.Ledger < start || e.Ledger > end {
+			continue
+		}
+		name, err = xdr.MarshalBase64(Symbol(e.Name))
+		if err != nil {
+			return nil, err
+		}
+		if e.Contract != contract || name != topic {
+			continue
+		}
+		value, err := xdr.MarshalBase64(e.Value)
+		if err != nil {
+			return nil, err
+		}
+		found = append(found, map[string]any{
+			"type": "contract", "ledger": e.Ledger, "contractId": e.Contract,
+			"ledgerClosedAt": s.ClosedAt(e.Ledger).Format(time.RFC3339), "topic": []string{name}, "value": value,
+		})
+		if len(found) == limit {
+			// The event number in the cursor holds how far the list was read.
+			reached = protocol.Cursor{Ledger: e.Ledger, Event: uint32(i + 1)}
+			break
+		}
+	}
+	return map[string]any{"events": found, "cursor": reached.String()}, nil
+}
+
 func (s *Server) entries(keys []string) (map[string]any, error) {
 	found := []any{}
 	for _, encoded := range keys {
@@ -174,7 +282,11 @@ func (s *Server) entries(keys []string) (map[string]any, error) {
 		if err != nil {
 			return nil, err
 		}
-		found = append(found, map[string]any{"key": encoded, "xdr": data, "lastModifiedLedgerSeq": 1})
+		written, ok := s.Written[contract]
+		if !ok {
+			written = 1
+		}
+		found = append(found, map[string]any{"key": encoded, "xdr": data, "lastModifiedLedgerSeq": written})
 	}
 	return map[string]any{"entries": found}, nil
 }
