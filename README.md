@@ -72,7 +72,7 @@ You need [Go](https://go.dev/dl/). It is free to run, and it needs no account, n
 ```sh
 go run github.com/countheld/checker@latest                # every vault in the registry
 go run github.com/countheld/checker@latest sentora-usdc   # only the ones you name
-go run github.com/countheld/checker@latest -json          # for other programs
+go run github.com/countheld/checker@latest -json -out vaults.json   # a file for other programs
 ```
 
 The vaults come from the [registry](https://github.com/countheld/registry). To use another Stellar RPC server, add

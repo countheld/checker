@@ -4,6 +4,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -28,6 +29,7 @@ const (
 func main() {
 	rpc := flag.String("rpc", publicRPC, "Stellar mainnet RPC server to read from")
 	asJSON := flag.Bool("json", false, "print JSON instead of text")
+	out := flag.String("out", "", "write to this file instead of the screen")
 	flag.Usage = func() {
 		fmt.Fprint(flag.CommandLine.Output(), "Usage: checker [options] [vault id ...]\n\nWith no id, it checks every vault in the registry.\n\n")
 		flag.PrintDefaults()
@@ -38,12 +40,25 @@ func main() {
 		vaults, err = pick(vaults, flag.Args())
 	}
 	if err == nil {
-		err = run(os.Stdout, *rpc, askEvery, vaults, *asJSON)
+		err = to(*out, func(w io.Writer) error { return run(w, *rpc, askEvery, vaults, *asJSON) })
 	}
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "checker:", err)
 		os.Exit(1)
 	}
+}
+
+// to gives job the screen, or the file when one is named. A shell can save what a program prints in another text
+// encoding, as Windows PowerShell does, so a file for another program to read is best written here.
+func to(path string, job func(io.Writer) error) error {
+	if path == "" {
+		return job(os.Stdout)
+	}
+	file, err := os.Create(path)
+	if err != nil {
+		return err
+	}
+	return errors.Join(job(file), file.Close())
 }
 
 // pick returns the vaults with the given ids, or all of them when there are none.

@@ -3,6 +3,11 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -21,6 +26,22 @@ func TestPick(t *testing.T) {
 	}
 	if _, err := pick(all, []string{"a", "x"}); err == nil || !strings.Contains(err.Error(), "a, b, c") {
 		t.Errorf("unknown id: got %v", err)
+	}
+}
+
+func TestWritingToAFile(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "out.json")
+	failed := errors.New("one vault could not be read")
+	err := to(path, func(w io.Writer) error {
+		fmt.Fprint(w, "[]")
+		return failed
+	})
+	// What was found is kept when a vault could not be read, and the failure is still reported.
+	if got, readErr := os.ReadFile(path); !errors.Is(err, failed) || readErr != nil || string(got) != "[]" {
+		t.Errorf("got %v, %q, %v", err, got, readErr)
+	}
+	if err := to(filepath.Join(path, "no"), func(io.Writer) error { return nil }); err == nil {
+		t.Error("no error for a file that cannot be made")
 	}
 }
 
