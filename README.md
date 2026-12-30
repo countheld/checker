@@ -90,8 +90,8 @@ The vaults come from the [registry](https://github.com/countheld/registry). To u
 - Money in a kind of contract it does not know yet. That stays under "not shown".
 - Loans and deposits of linked wallets outside three Blend V2 pools (Fixed, Fixed v2.1 and YieldBlox). A wallet that
   borrowed anywhere else looks as if it owes nothing.
-- How a strategy shared by several DeFindex vaults is split between them. Each vault is checked against everything the
-  pool holds for that strategy.
+- Who else holds a part of a strategy that several share. A vault gets its own part only, and when the pool has less
+  than the strategy records it owes all of them, that part is cut in the same proportion.
 - Tokens in a linked wallet that the registry does not name yet.
 
 ## Licence

@@ -40,23 +40,21 @@ func findDefindex(ctx context.Context, c *chain.Client, v registry.Vault) (*foun
 			strategies = append(strategies, strategy)
 		}
 	}
-	lent, err := findBlend(ctx, c, says.asset, strategies)
+	lent, records, err := findBlend(ctx, c, says.asset, strategies)
 	if err != nil {
 		return nil, err
 	}
+	if records != nil {
+		at.reads = []chain.Read{records}
+	}
 	for _, l := range lent {
 		at.places = append(at.places, place{contract: l.pool, reads: l.reads(c), held: func() (*big.Int, error) {
-			held, err := l.held()
-			if err != nil {
-				return nil, err
-			}
-			// Several vaults can share a strategy, so the pool may hold more for it than this vault's part.
-			if part, ok := says.in[l.lender]; !ok {
+			// Several vaults can share a strategy, so only this vault's part of it counts.
+			part, ok := says.in[l.lender]
+			if !ok {
 				return new(big.Int), nil
-			} else if part.Cmp(held) < 0 {
-				return part, nil
 			}
-			return held, nil
+			return l.backs(part)
 		}})
 	}
 	return at, nil

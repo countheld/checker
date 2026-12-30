@@ -41,6 +41,14 @@ func blendPool(s *fakerpc.Server) {
 	s.Code[lendPool] = xdr.Hash(raw)
 }
 
+// keeps is what a strategy that lends through the pool keeps: where it lends, and how many of the pool's units it owes
+// all its holders together.
+func keeps(owed int64) *xdr.ScMap {
+	name := func(n string) xdr.ScVal { return fakerpc.List(fakerpc.Symbol(n)) }
+	return fakerpc.Pairs(name("Config"), fakerpc.Map(fakerpc.Symbol("pool"), fakerpc.Address(lendPool)),
+		name("Reserves"), fakerpc.Map(fakerpc.Symbol("total_b_tokens"), fakerpc.Number(owed)))
+}
+
 // defindex is a vault with 10.00 idle, 50.00 lent through Blend and 40.00 in a strategy we cannot check.
 func defindex(t *testing.T) *fakerpc.Server {
 	s := fakerpc.New(t)
@@ -48,7 +56,7 @@ func defindex(t *testing.T) *fakerpc.Server {
 	say(s, vault+" fetch_total_managed_funds", managed(1000, 5000, 4000))
 	say(s, usdc+" balance "+vault, fakerpc.Number(1000))
 	config := fakerpc.List(fakerpc.Symbol("Config"))
-	s.Contracts[strategy1] = fakerpc.Pairs(config, fakerpc.Map(fakerpc.Symbol("pool"), fakerpc.Address(lendPool)))
+	s.Contracts[strategy1] = keeps(5000)
 	s.Contracts[strategy2] = fakerpc.Pairs(config, fakerpc.Map(fakerpc.Symbol("target"), fakerpc.Address(other)))
 	blendPool(s)
 	// 4000 units lent and 1000 as collateral of asset 1, each worth 1.0 now. The 777 are of another asset.
@@ -70,11 +78,30 @@ func TestDefindex(t *testing.T) {
 		change             func(*fakerpc.Server)
 		inOthers, notShown string
 	}{
-		"lent through a real pool":                  {func(*fakerpc.Server) {}, "50", "40"},
-		"the pool holds more, for other vaults too": {func(s *fakerpc.Server) { reserve(s, 3_000_000_000_000) }, "50", "40"},
-		"the pool holds less than the vault says":   {func(s *fakerpc.Server) { reserve(s, 500_000_000_000) }, "25", "65"},
-		"a contract that only looks like a pool":    {func(s *fakerpc.Server) { delete(s.Code, lendPool) }, "0", "90"},
-		"a strategy that keeps no settings":         {func(s *fakerpc.Server) { s.Contracts[strategy1] = nil }, "0", "90"},
+		"lent through a real pool":                      {func(*fakerpc.Server) {}, "50", "40"},
+		"the pool holds more, for other vaults too":     {func(s *fakerpc.Server) { reserve(s, 3_000_000_000_000) }, "50", "40"},
+		"the pool holds less than the vault says":       {func(s *fakerpc.Server) { reserve(s, 500_000_000_000) }, "25", "65"},
+		"the pool has half the units the strategy owes": {func(s *fakerpc.Server) { s.Contracts[strategy1] = keeps(10000) }, "25", "65"},
+		"and each unit is worth more": {func(s *fakerpc.Server) {
+			s.Contracts[strategy1] = keeps(10000)
+			reserve(s, 3_000_000_000_000)
+		}, "25", "65"},
+		"the pool has units to spare": {func(s *fakerpc.Server) { s.Contracts[strategy1] = keeps(4000) }, "50", "40"},
+		"what the strategy owes is read with the rest": {func(s *fakerpc.Server) {
+			// The record changes after the first look, which takes three requests.
+			s.Ledger = func(request int) uint32 {
+				if request == 4 {
+					s.Contracts[strategy1] = keeps(10000)
+				}
+				return 100
+			}
+		}, "25", "65"},
+		"a strategy that keeps no record of what it owes": {func(s *fakerpc.Server) {
+			s.Contracts[strategy1] = fakerpc.Pairs(fakerpc.List(fakerpc.Symbol("Config")),
+				fakerpc.Map(fakerpc.Symbol("pool"), fakerpc.Address(lendPool)))
+		}, "0", "90"},
+		"a contract that only looks like a pool": {func(s *fakerpc.Server) { delete(s.Code, lendPool) }, "0", "90"},
+		"a strategy that keeps no settings":      {func(s *fakerpc.Server) { s.Contracts[strategy1] = nil }, "0", "90"},
 		"the pool has nothing for the strategy": {func(s *fakerpc.Server) {
 			say(s, lendPool+" get_positions "+strategy1, positions(fakerpc.Map(), fakerpc.Map(), fakerpc.Map()))
 		}, "0", "90"},
