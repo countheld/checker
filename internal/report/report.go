@@ -10,8 +10,22 @@ import (
 // Token is a token as its own contract describes it.
 type Token struct {
 	Contract string `json:"contract"`
-	Symbol   string `json:"symbol"`
+	Symbol   string `json:"symbol"` // any token can give itself any symbol
 	Decimals int    `json:"decimals"`
+	// StellarAsset says which Stellar asset the token is, as "code:issuer", or "native" for Stellar's own coin. It is
+	// empty for a token that runs code of its own, and only looked up for the token a vault takes in.
+	StellarAsset string `json:"stellar_asset,omitempty"`
+}
+
+// Is writes which token this is, so that two tokens with one symbol cannot be taken for each other.
+func (t Token) Is() string {
+	if t.StellarAsset == "native" {
+		return t.Symbol + ", Stellar's own coin"
+	}
+	if _, issuer, ok := strings.Cut(t.StellarAsset, ":"); ok {
+		return t.Symbol + ", issued by " + issuer
+	}
+	return t.Symbol + ", a token with its own code at " + t.Contract
 }
 
 // Amount is a number of tokens.

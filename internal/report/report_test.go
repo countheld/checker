@@ -79,7 +79,7 @@ func TestText(t *testing.T) {
 		return out.String()
 	}
 	plain := text(example())
-	for _, want := range []string{"Vault A, by M", "1,000.00 USDC", "In other contracts", "Not shown", "900.00", "26 Dec 2026 09:30 UTC"} {
+	for _, want := range []string{"Vault A, by M", "USDC, a token with its own code at C", "1,000.00 USDC", "In other contracts", "Not shown", "900.00", "26 Dec 2026 09:30 UTC"} {
 		if !strings.Contains(plain, want) {
 			t.Errorf("%q is not in:\n%s", want, plain)
 		}
@@ -176,6 +176,18 @@ func TestJSONKeepsEveryDigit(t *testing.T) {
 	}
 	if strings.Contains(string(out), "by_hand") {
 		t.Errorf("a vault where nobody sets an amount has one: %s", out)
+	}
+}
+
+func TestWhichTokenItIs(t *testing.T) {
+	for want, token := range map[string]Token{
+		"XLM, Stellar's own coin":              {Symbol: "XLM", StellarAsset: "native"},
+		"USDC, issued by GISSUER":              {Symbol: "USDC", StellarAsset: "USDC:GISSUER"},
+		"USDC, a token with its own code at C": {Symbol: "USDC", Contract: "C"},
+	} {
+		if got := token.Is(); got != want {
+			t.Errorf("got %q, want %q", got, want)
+		}
 	}
 }
 

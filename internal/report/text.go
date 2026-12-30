@@ -14,6 +14,7 @@ func (r Report) Write(w io.Writer) error {
 	if r.CodeChanged {
 		p.line("  The vault's code has changed since its registry entry was written.")
 	}
+	p.row("Token", "%s", r.Asset.Is())
 	p.row("Claimed", "%18s %s", r.Claimed.Short(), r.Asset.Symbol)
 	p.row("In the contract", "%18s", r.InContract.Short())
 	p.row("In linked wallets", "%18s", r.InWallets.Short())

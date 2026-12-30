@@ -24,6 +24,7 @@ var (
 	pool4  = fakerpc.Contract(7)
 	wallet = fakerpc.Account(8)
 	second = fakerpc.Account(9)
+	issuer = fakerpc.Account(10)
 )
 
 func say(s *fakerpc.Server, question string, v xdr.ScVal) {
@@ -33,6 +34,11 @@ func say(s *fakerpc.Server, question string, v xdr.ScVal) {
 func aToken(s *fakerpc.Server, contract, symbol string, decimals uint32) {
 	say(s, contract+" symbol", fakerpc.Text(symbol))
 	say(s, contract+" decimals", fakerpc.U32(decimals))
+	name := symbol // how the network's own contract names its coin
+	if symbol != "native" {
+		name += ":" + issuer
+	}
+	say(s, contract+" name", fakerpc.Text(name))
 	s.Contracts[contract] = nil
 	s.Classic[contract] = true
 }
@@ -128,14 +134,31 @@ func TestStellarsOwnCoinIsCalledXLM(t *testing.T) {
 
 func TestAnyFailedReadFailsTheReport(t *testing.T) {
 	for question := range upshift(t).Calls {
-		if question == usdc+" balance "+second {
-			continue // already a refusal, and a fine one
+		if question == usdc+" balance "+second || question == other+" name" {
+			continue // already a refusal, and a fine one; and only the vault's own token is asked its name
 		}
 		s := upshift(t)
 		s.Calls[question] = fakerpc.Answer{Fail: "HostError: Error(WasmVm, InvalidAction)"}
 		if r, err := check(t, s, "upshift", other); err == nil {
 			t.Errorf("no error when %q fails, and got %+v", question, r)
 		}
+	}
+}
+
+// Any token can call itself USDC, so the report says which one it is.
+func TestWhichTokenIsCounted(t *testing.T) {
+	s := upshift(t)
+	r, err := check(t, s, "upshift")
+	if err != nil || r.Asset.StellarAsset != "USDC:"+issuer {
+		t.Errorf("a Stellar asset: got %q, %v", r.Asset.StellarAsset, err)
+	}
+	s = upshift(t)
+	s.Classic[usdc] = false // it runs its own code, and may say it is anything
+	say(s, usdc+" name", fakerpc.Text("USDC:"+issuer))
+	say(s, usdc+" balance "+second, fakerpc.Number(0))
+	r, err = check(t, s, "upshift")
+	if err != nil || r.Asset.StellarAsset != "" || r.Asset.Symbol != "USDC" {
+		t.Errorf("a token with its own code: got %q, %v", r.Asset.StellarAsset, err)
 	}
 }
 

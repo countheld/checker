@@ -26,6 +26,7 @@ A made-up vault:
 
 ```text
 Example Vault, by Example Labs
+  Token              USDC, issued by GA5ZSEJY...
   Claimed                1,000,000.00 USDC
   In the contract          100,000.00
   In linked wallets        250,000.00
@@ -37,6 +38,7 @@ Example Vault, by Example Labs
   Ledger             66200451, 26 Dec 2026 14:01 UTC
 ```
 
+- **Token** is which token is counted, and who issued it. Any token can call itself USDC.
 - **Claimed** is the total the vault's own contract reports.
 - **In the contract** is the vault's money that sits in its own contracts.
 - **In linked wallets** is the vault's money in wallets that the contract itself names. We never guess who owns a wallet.

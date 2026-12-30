@@ -38,6 +38,7 @@ func twoVaults(t *testing.T) (url string, vaults []registry.Vault) {
 		token + " balance " + good:    {Value: fakerpc.Number(500)},
 	}
 	s.Contracts[good] = nil
+	s.Contracts[token] = nil
 	return s.URL, []registry.Vault{
 		{ID: "bad", Name: "Bad", Manager: "M", Contract: bad, Reader: "upshift"},
 		{ID: "good", Name: "Good", Manager: "M", Contract: good, Reader: "upshift"},

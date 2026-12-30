@@ -72,6 +72,9 @@ func Read(ctx context.Context, c *chain.Client, v registry.Vault) (report.Report
 	if err := c.All(ctx, reads...); err != nil {
 		return report.Report{}, err
 	}
+	if r.Asset.StellarAsset, err = stellarAsset(ctx, c, at.asset); err != nil {
+		return report.Report{}, err
+	}
 	kept, err := findBooks(ctx, c, at.wallets)
 	if err != nil {
 		return report.Report{}, err
@@ -187,6 +190,21 @@ func describe(c *chain.Client, contract string, into *report.Token) []chain.Read
 			return seen, nil
 		},
 	}
+}
+
+// stellarAsset says which Stellar asset a token is, or nothing for a token that runs its own code. Only the network's
+// own contract for an asset can be believed about this: any other can answer with any name.
+func stellarAsset(ctx context.Context, c *chain.Client, token string) (string, error) {
+	var code map[string]string
+	if err := c.All(ctx, c.Code(&code, token)); err != nil {
+		return "", err
+	}
+	if code[token] != "" {
+		return "", nil
+	}
+	var name string
+	err := c.All(ctx, c.Text(&name, token, "name"))
+	return name, err
 }
 
 func sum(amounts []*big.Int) *big.Int {
