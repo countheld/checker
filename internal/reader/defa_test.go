@@ -53,6 +53,45 @@ func TestDefa(t *testing.T) {
 	}
 }
 
+// changeAfterTheFirstLook changes the chain once the reader has learned which pools there are: that takes two requests.
+func changeAfterTheFirstLook(s *fakerpc.Server, change func()) {
+	s.Ledger = func(request int) uint32 {
+		if request == 3 {
+			change()
+		}
+		return 100
+	}
+}
+
+func TestDefaLoansAreReadWithTheRest(t *testing.T) {
+	s := defa(t)
+	changeAfterTheFirstLook(s, func() { s.Contracts[pool1] = pool(usdc, 500, 1_700_000_000) })
+	r, err := check(t, s, "defa")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.Loans.Owed.String() != "25" || r.Loans.PastEndOwed.String() != "5" {
+		t.Errorf("loans: %+v", r.Loans)
+	}
+}
+
+func TestDefaFailsWhenThePoolsChangeMidway(t *testing.T) {
+	name := func(n string) xdr.ScVal { return fakerpc.List(fakerpc.Symbol(n)) }
+	for want, change := range map[string]func(*fakerpc.Server){
+		"list of pools changed": func(s *fakerpc.Server) {
+			s.Contracts[vault] = fakerpc.Pairs(name("AllowedPool"), fakerpc.Map(fakerpc.Address(pool1), fakerpc.U32(1)),
+				name("State"), fakerpc.Map(fakerpc.Symbol("repaid_amount_overall"), fakerpc.Number(0)))
+		},
+		"pool opened": func(s *fakerpc.Server) { s.Contracts[pool4] = pool(usdc, 1, 1) },
+	} {
+		s := defa(t)
+		changeAfterTheFirstLook(s, func() { change(s) })
+		if _, err := check(t, s, "defa"); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("got %v, want an error with %q", err, want)
+		}
+	}
+}
+
 func TestDefaRepaidPoolOwesNothing(t *testing.T) {
 	s := defa(t)
 	s.Contracts[pool1] = pool(usdc, 0, 1_700_000_000)

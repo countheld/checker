@@ -245,3 +245,33 @@ func TestTime(t *testing.T) {
 		t.Fatal("no error for a missing time")
 	}
 }
+
+// Two rounds of reading count as one moment only when every answer is the same, so a read has to say what it saw.
+func TestAChangeInWhatAContractKeepsOrRunsIsNoticed(t *testing.T) {
+	s, c := start(t)
+	var kept map[string]Storage
+	var code map[string]string
+	answers := func() (storage, run string) {
+		t.Helper()
+		first, err := c.Storage(&kept, vault)(t.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		second, err := c.Code(&code, vault)(t.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		return first.Raw, second.Raw
+	}
+	s.Contracts[vault] = fakerpc.Pairs(fakerpc.List(fakerpc.Symbol("Total")), fakerpc.Number(1))
+	storage, run := answers()
+	s.Contracts[vault] = fakerpc.Pairs(fakerpc.List(fakerpc.Symbol("Total")), fakerpc.Number(2))
+	changed, same := answers()
+	if storage == "" || changed == storage || same != run {
+		t.Errorf("after a change in what it keeps: storage noticed %v, code unchanged %v", changed != storage, same == run)
+	}
+	s.Code[vault] = xdr.Hash{9}
+	if _, other := answers(); run == "" || other == run {
+		t.Error("a change of code was not noticed")
+	}
+}

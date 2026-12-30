@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"math/big"
+	"slices"
 	"time"
 
 	"github.com/countheld/registry"
@@ -22,35 +23,27 @@ type loan struct {
 // findDefa reads DeFa's invoice pools. One contract counts for all the pools and lists them; each pool keeps its own
 // loan. The money is lent out, so there is no wallet to look in.
 func findDefa(ctx context.Context, c *chain.Client, v registry.Vault) (*found, error) {
-	var kept map[string]chain.Storage
-	if err := c.All(ctx, c.Storage(&kept, v.Contract)); err != nil {
+	var counter, kept map[string]chain.Storage
+	countRead := c.Storage(&counter, v.Contract)
+	if err := c.All(ctx, countRead); err != nil {
 		return nil, err
 	}
-	counter := kept[v.Contract]
-	pools, err := counter.Keys("AllowedPool")
-	if err != nil {
-		return nil, err
-	}
-	state, err := counter.Fields("State")
-	if err != nil {
-		return nil, err
-	}
-	repaid, err := state.Number("repaid_amount_overall")
+	pools, err := counter[v.Contract].Keys("AllowedPool")
 	if err != nil {
 		return nil, err
 	}
 	if len(pools) == 0 {
 		return nil, errors.New("the contract lists no pools")
 	}
-	if err := c.All(ctx, c.Storage(&kept, pools...)); err != nil {
+	poolsRead := c.Storage(&kept, pools...)
+	if err := c.All(ctx, poolsRead); err != nil {
 		return nil, err
 	}
 
 	at := &found{holders: []string{v.Contract}, wallets: []string{}}
 	at.claim = c.Number(&at.claimed, v.Contract, "get_active_tvl")
-	var loans []loan
 	for _, pool := range pools {
-		asset, l, err := readPool(kept[pool])
+		asset, _, err := readPool(kept[pool])
 		if err != nil {
 			return nil, fmt.Errorf("pool %s: %w", pool, err)
 		}
@@ -64,12 +57,39 @@ func findDefa(ctx context.Context, c *chain.Client, v registry.Vault) (*found, e
 			return nil, fmt.Errorf("pool %s lends a different token from the others", pool)
 		}
 		at.holders = append(at.holders, pool)
-		loans = append(loans, l)
 	}
 	if at.asset == "" {
 		return nil, errors.New("no pool has been opened")
 	}
+	// That was a first look, to learn which pools to ask. The loans are read again with the claim and the balances.
+	at.reads = []chain.Read{countRead, poolsRead}
 	at.loans = func(now time.Time, asset report.Token) (*report.Loans, error) {
+		listed, err := counter[v.Contract].Keys("AllowedPool")
+		if err != nil {
+			return nil, err
+		}
+		if !slices.Equal(listed, pools) {
+			return nil, errors.New("the list of pools changed while we were reading")
+		}
+		state, err := counter[v.Contract].Fields("State")
+		if err != nil {
+			return nil, err
+		}
+		repaid, err := state.Number("repaid_amount_overall")
+		if err != nil {
+			return nil, err
+		}
+		var loans []loan
+		for _, pool := range pools {
+			asset, l, err := readPool(kept[pool])
+			if err != nil {
+				return nil, fmt.Errorf("pool %s: %w", pool, err)
+			}
+			if asset != "" && !slices.Contains(at.holders, pool) {
+				return nil, errors.New("a pool opened while we were reading")
+			}
+			loans = append(loans, l)
+		}
 		return addUp(loans, repaid, now, asset), nil
 	}
 	return at, nil

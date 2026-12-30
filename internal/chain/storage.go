@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"math/big"
+	"strings"
 	"time"
 
 	protocol "github.com/stellar/go-stellar-sdk/protocols/rpc"
@@ -71,11 +72,18 @@ func (c *Client) Storage(into *map[string]Storage, contracts ...string) Read {
 			return Seen{}, err
 		}
 		found := map[string]Storage{}
-		for contract, instance := range instances {
+		var raw strings.Builder // what two rounds are compared by, so a change is noticed
+		for _, contract := range contracts {
+			instance := instances[contract]
 			found[contract] = byName(instance.Storage)
+			encoded, err := xdr.MarshalBase64(instance)
+			if err != nil {
+				return Seen{}, fmt.Errorf("reading what %s keeps: %w", contract, err)
+			}
+			raw.WriteString(encoded + " ")
 		}
 		*into = found
-		return Seen{Ledger: ledger}, nil
+		return Seen{Ledger: ledger, Raw: raw.String()}, nil
 	}
 }
 
@@ -87,15 +95,16 @@ func (c *Client) Code(into *map[string]string, contracts ...string) Read {
 			return Seen{}, err
 		}
 		found := map[string]string{}
-		for contract, instance := range instances {
-			if hash := instance.Executable.WasmHash; hash != nil {
+		var raw strings.Builder
+		for _, contract := range contracts {
+			found[contract] = ""
+			if hash := instances[contract].Executable.WasmHash; hash != nil {
 				found[contract] = hash.HexString()
-			} else {
-				found[contract] = ""
 			}
+			raw.WriteString(found[contract] + " ")
 		}
 		*into = found
-		return Seen{Ledger: ledger}, nil
+		return Seen{Ledger: ledger, Raw: raw.String()}, nil
 	}
 }
 

@@ -20,10 +20,11 @@ type finder func(context.Context, *chain.Client, registry.Vault) (*found, error)
 type found struct {
 	asset   string // the token the vault takes in
 	claim   chain.Read
-	claimed *big.Int // set by claim
-	holders []string // contracts that belong to the vault itself
-	wallets []string // wallets the contract names
-	places  []place  // other contracts that hold money for the vault
+	claimed *big.Int     // set by claim
+	holders []string     // contracts that belong to the vault itself
+	wallets []string     // wallets the contract names
+	places  []place      // other contracts that hold money for the vault
+	reads   []chain.Read // anything else that has to be read at the same moment as the claim
 	loans   func(now time.Time, asset report.Token) (*report.Loans, error)
 	byHand  *byHand // nil when nobody sets a part of the claim
 }
@@ -108,6 +109,7 @@ func count(ctx context.Context, c *chain.Client, at *found, others []report.Toke
 		reads = append(reads, p.reads...)
 	}
 	reads = append(reads, kept.reads(c)...)
+	reads = append(reads, at.reads...)
 	if at.byHand != nil {
 		reads = append(reads, at.byHand.reads...)
 	}
