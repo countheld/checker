@@ -19,6 +19,9 @@ import (
 // NoTrustline is what a classic asset's contract says about an account that never agreed to hold the asset.
 const NoTrustline = "HostError: Error(Contract, #13)\n\nEvent log (newest first):"
 
+// NoAccount is what the network's own coin says about an account that does not exist.
+const NoAccount = "HostError: Error(Contract, #6)\n\nEvent log (newest first):"
+
 // Answer is what a contract function gives back: a value, or the error text of a refusal.
 type Answer struct {
 	Value xdr.ScVal

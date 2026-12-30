@@ -164,8 +164,11 @@ func (c *Client) Text(into *string, contract, function string) Read {
 	return Answer(c, into, Text, contract, function)
 }
 
-// noTrustline is the error a classic asset's contract gives for an account that never agreed to hold the asset.
-const noTrustline = "13"
+// The errors a classic asset's contract gives for an account that holds none of the asset.
+const (
+	noTrustline = "13" // the account never agreed to hold the asset
+	noAccount   = "6"  // the account does not exist, which is how it shows for the network's own coin
+)
 
 // Balance reads how much of a token an address holds.
 func (c *Client) Balance(into **big.Int, token, holder string) Read {
@@ -176,10 +179,10 @@ func (c *Client) Balance(into **big.Int, token, holder string) Read {
 		}
 		seen, err := c.Number(into, token, "balance", who)(ctx)
 		var refused *RefusedError
-		if !errors.As(err, &refused) || refused.Code != noTrustline {
+		if !errors.As(err, &refused) || (refused.Code != noTrustline && refused.Code != noAccount) {
 			return seen, err
 		}
-		// Only for a classic asset does this code mean "holds none". Other tokens may use it for anything.
+		// Only for a classic asset do these codes mean "holds none". Other tokens may use them for anything.
 		instances, ledger, readErr := c.instances(ctx, []string{token})
 		if readErr != nil {
 			return Seen{}, readErr

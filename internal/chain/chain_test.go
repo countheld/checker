@@ -38,6 +38,8 @@ func TestBalance(t *testing.T) {
 		"holds some":                           {answer: fakerpc.Answer{Value: fakerpc.Number(42)}, want: 42},
 		"never agreed to hold it":              {answer: fakerpc.Answer{Fail: fakerpc.NoTrustline}, classic: true, want: 0},
 		"another token's own error 13":         {answer: fakerpc.Answer{Fail: fakerpc.NoTrustline}, fail: "refused"},
+		"an account that does not exist":       {answer: fakerpc.Answer{Fail: fakerpc.NoAccount}, classic: true, want: 0},
+		"another token's own error 6":          {answer: fakerpc.Answer{Fail: fakerpc.NoAccount}, fail: "refused"},
 		"a classic asset with another error":   {answer: fakerpc.Answer{Fail: "HostError: Error(Contract, #10)"}, classic: true, fail: "refused"},
 		"not a number":                         {answer: fakerpc.Answer{Value: fakerpc.Text("42")}, fail: "want a number"},
 		"error 13 from somewhere further down": {answer: fakerpc.Answer{Fail: "HostError: Error(Value, InvalidInput)\nError(Contract, #13)"}, classic: true, fail: "refused"},
