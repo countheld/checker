@@ -40,7 +40,7 @@ registry (another repository)     which vaults, and how to read each
 | `upshift` | `total_assets` | the vault, and the wallets from `get_subaccounts` |
 | `untangled` | `total_assets` | the vault, and the `Treasury` it keeps |
 | `defa` | `get_active_tvl` | the counting contract and the pools it allows; it also adds up the loans |
-| `defindex` | `fetch_total_managed_funds` | the vault, and the Blend pools its strategies lend through |
+| `defindex` | `fetch_total_managed_funds` | the vault, its strategies, and the Blend pools they lend through |
 
 A new kind is one file in `internal/reader` that returns a `found`, and one line in `finders`. The registry must know
 the name too. A `found` can also carry `places` (other contracts that hold money), `loans` and `byHand` (the part an
@@ -57,6 +57,7 @@ Anyone can deploy a contract that says anything, so some answers are believed on
 - **A date for an operator's setting** comes from events, and only for two versions of Upshift's code, told by hash.
   For any other version the date is left out.
 - **A wallet** counts only if the vault's own contract names it and it is an account. A named contract is left out.
+- **A vault's part of a strategy** is the smaller of what the vault says and what the strategy says.
 - **An issuer** holds none of its own token, though the token's contract says it holds the largest number there is.
 
 A vault's own claim is not believed or doubted. It is the thing being compared.

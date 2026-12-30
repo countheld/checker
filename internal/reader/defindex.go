@@ -47,12 +47,22 @@ func findDefindex(ctx context.Context, c *chain.Client, v registry.Vault) (*foun
 	if records != nil {
 		at.reads = []chain.Read{records}
 	}
+	self, err := chain.AddressValue(v.Contract)
+	if err != nil {
+		return nil, err
+	}
 	for _, l := range lent {
-		at.places = append(at.places, place{contract: l.pool, reads: l.reads(c), held: func() (*big.Int, error) {
+		var confirmed *big.Int // what the strategy's own books say it holds for this vault
+		reads := append(l.reads(c), c.Number(&confirmed, l.lender, "balance", self))
+		at.places = append(at.places, place{contract: l.pool, reads: reads, held: func() (*big.Int, error) {
 			// Several vaults can share a strategy, so only this vault's part of it counts.
 			part, ok := says.in[l.lender]
 			if !ok {
 				return new(big.Int), nil
+			}
+			// The vault's word for its part is not enough: another vault's money could sit in the same strategy.
+			if confirmed.Cmp(part) < 0 {
+				part = confirmed
 			}
 			return l.backs(part)
 		}})

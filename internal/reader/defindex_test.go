@@ -59,12 +59,18 @@ func defindex(t *testing.T) *fakerpc.Server {
 	s.Contracts[strategy1] = keeps(5000)
 	s.Contracts[strategy2] = fakerpc.Pairs(config, fakerpc.Map(fakerpc.Symbol("target"), fakerpc.Address(other)))
 	blendPool(s)
+	strategyHolds(s, 5000)
 	// 4000 units lent and 1000 as collateral of asset 1, each worth 1.0 now. The 777 are of another asset.
 	say(s, lendPool+" get_positions "+strategy1, positions(
 		fakerpc.Map(fakerpc.U32(0), fakerpc.Number(777), fakerpc.U32(1), fakerpc.Number(4000)),
 		fakerpc.Map(fakerpc.U32(1), fakerpc.Number(1000)), fakerpc.Map()))
 	reserve(s, 1_000_000_000_000)
 	return s
+}
+
+// strategyHolds is what the strategy's own books say it holds for the vault.
+func strategyHolds(s *fakerpc.Server, amount int64) {
+	say(s, strategy1+" balance "+vault, fakerpc.Number(amount))
 }
 
 func reserve(s *fakerpc.Server, rate int64) {
@@ -96,6 +102,10 @@ func TestDefindex(t *testing.T) {
 				return 100
 			}
 		}, "25", "65"},
+		// A vault's word for its part is not enough: it could claim what a shared strategy holds for someone else.
+		"the strategy has less for the vault than the vault says": {func(s *fakerpc.Server) { strategyHolds(s, 2000) }, "20", "70"},
+		"the strategy has nothing for the vault":                  {func(s *fakerpc.Server) { strategyHolds(s, 0) }, "0", "90"},
+		"the strategy has more for the vault than the vault says": {func(s *fakerpc.Server) { strategyHolds(s, 9000) }, "50", "40"},
 		"a strategy that keeps no record of what it owes": {func(s *fakerpc.Server) {
 			s.Contracts[strategy1] = fakerpc.Pairs(fakerpc.List(fakerpc.Symbol("Config")),
 				fakerpc.Map(fakerpc.Symbol("pool"), fakerpc.Address(lendPool)))

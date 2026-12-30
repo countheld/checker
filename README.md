@@ -92,8 +92,9 @@ The vaults come from the [registry](https://github.com/countheld/registry). To u
 - Money in a kind of contract it does not know yet. That stays under "not shown".
 - Loans and deposits of linked wallets outside three Blend V2 pools (Fixed, Fixed v2.1 and YieldBlox). A wallet that
   borrowed anywhere else looks as if it owes nothing.
-- Who else holds a part of a strategy that several share. A vault gets its own part only, and when the pool has less
-  than the strategy records it owes all of them, that part is cut in the same proportion.
+- Who else holds a part of a strategy that several share. A vault gets its own part only, as far as the strategy's
+  own books agree. When the pool has less than the strategy records it owes all of them, that part is cut in the same
+  proportion.
 - Tokens in a linked wallet that the registry does not name yet.
 - Whether a named wallet belongs to the manager. The vault's contract lets its admin name any address. A contract named
   this way is not counted, but an account is, so look at a wallet's history before you rely on it.
