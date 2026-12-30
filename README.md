@@ -7,7 +7,7 @@
 ![Status](https://img.shields.io/badge/status-early%2C%20not%20audited-orange)
 [![Licence](https://img.shields.io/badge/licence-MIT-lightgrey)](LICENSE)
 
-**Built for Stellar.** **[See the live page](https://countheld.github.io/site/)** · **Documentation:** [Run it](#run-it) · [What it shows](#what-it-shows) · [Limits](#what-it-cannot-see) · [Second check](docs/second-check.md) · [Roadmap](ROADMAP.md) · [Contribute](CONTRIBUTING.md) · [Security](SECURITY.md)
+**Built for Stellar.** **[See the live page](https://countheld.github.io/site/)** · **Documentation:** [Run it](#run-it) · [What it shows](#what-it-shows) · [Limits](#what-it-cannot-see) · [How it works](ARCHITECTURE.md) · [Second check](docs/second-check.md) · [Roadmap](ROADMAP.md) · [Contribute](CONTRIBUTING.md) · [Security](SECURITY.md)
 
 Shows what a Stellar vault says it holds next to what the chain shows.
 

@@ -1,0 +1,74 @@
+# How the checker works
+
+For people changing the code. What the numbers mean is in the [README](README.md).
+
+## The parts
+
+```text
+registry (another repository)     which vaults, and how to read each
+        |
+      main.go                     one vault at a time, text or JSON
+        |
+  internal/reader                 what each kind of vault says about itself
+        |                  \
+  internal/chain            internal/report
+  reads a Stellar RPC       the amounts, and how they are written
+  server, never writes
+```
+
+`internal/fakerpc` is a stand-in RPC server, so the tests need no internet.
+
+## One vault, step by step
+
+`reader.Read` gives a whole report or an error, never half a report.
+
+1. **Find.** The reader for this kind of vault asks the contract which token it takes, and which wallets and other
+   contracts it names.
+2. **Describe.** Each token is asked for its name and its decimals.
+3. **First look at Blend.** Each linked wallet is looked up in three pools, to learn which tokens need a rate.
+4. **One moment.** The claim and every amount are read together until they are all true at once: either every answer
+   comes from the same ledger, or two full rounds in a row give the same answers. After eight rounds it gives up.
+5. **History.** If part of the claim can be set by an operator, when that last happened is looked up, no later than the
+   ledger of step 4.
+6. **Finish.** `report.Finish` works out what is not shown:
+   claim - in the contract - in wallets - in other contracts + borrowed, never below zero or above the claim.
+
+## The kinds of vault
+
+| Reader | The claim | Where it looks |
+|---|---|---|
+| `upshift` | `total_assets` | the vault, and the wallets from `get_subaccounts` |
+| `untangled` | `total_assets` | the vault, and the `Treasury` it keeps |
+| `defa` | `get_active_tvl` | the counting contract and the pools it allows; it also adds up the loans |
+| `defindex` | `fetch_total_managed_funds` | the vault, and the Blend pools its strategies lend through |
+
+A new kind is one file in `internal/reader` that returns a `found`, and one line in `finders`. The registry must know
+the name too. A `found` can also carry `places` (other contracts that hold money), `loans` and `byHand` (the part an
+operator can set).
+
+## What is believed, and why
+
+Anyone can deploy a contract that says anything, so some answers are believed only from code that has been read.
+
+- **A lending pool** is believed only if it runs the Blend V2 pool code, told by its hash. The factory is not asked,
+  because a newer factory makes pools with the same code that the older one does not know.
+- **A date for an operator's setting** comes from events, and only for two versions of Upshift's code, told by hash.
+  For any other version the date is left out.
+- **A wallet** counts only if the vault's own contract names it.
+
+A vault's own claim is not believed or doubted. It is the thing being compared.
+
+## Limits that come from the server
+
+- The public server refuses bursts, so requests are 250 ms apart and a refusal is waited out.
+- One request can ask about 200 contracts at most. A vault with more pools than that cannot be read yet.
+- Events are kept for some days only. Older than that, the report says "not set since" a date.
+- Each vault has two minutes.
+
+## Rules that should not break
+
+- Read only: no keys, no signing, no sending.
+- A failed read is an error, never a zero.
+- All amounts in a report are true at the same moment.
+- Amounts are whole numbers in the token's smallest unit. No floating point.
+- What is owed is rounded up. What is held is rounded down.

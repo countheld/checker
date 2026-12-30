@@ -8,6 +8,8 @@ Thanks for helping.
 
 ## Where things are
 
+[ARCHITECTURE.md](ARCHITECTURE.md) explains how the parts fit together. Read it first.
+
 - `internal/chain` reads contracts on Stellar.
 - `internal/reader` knows how each kind of vault keeps its numbers. There is one file for each kind.
 - `internal/report` holds the result and prints it.
