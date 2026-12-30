@@ -23,3 +23,4 @@
 - [x] 1.19 Asking the strategy what it holds for a vault, not only the vault (30 Dec 2026)
 - [x] 1.20 A report's time is when its own ledger closed (30 Dec 2026)
 - [x] 1.21 Writing to a file, so that Windows PowerShell does not change the text's encoding (30 Dec 2026)
+- [x] 1.22 Refusing a token symbol that could write false lines into a report (30 Dec 2026)

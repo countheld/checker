@@ -6,7 +6,9 @@ import (
 	"fmt"
 	"math/big"
 	"slices"
+	"strings"
 	"time"
+	"unicode"
 
 	"github.com/stellar/go-stellar-sdk/strkey"
 
@@ -41,6 +43,9 @@ type place struct {
 
 // maxDecimals is more than any real token has. An amount on Stellar has at most 39 digits.
 const maxDecimals = 38
+
+// maxSymbol is longer than any real token's name for itself. A Stellar asset's has at most 12 characters.
+const maxSymbol = 32
 
 var finders = map[string]finder{
 	"upshift":   findUpshift,
@@ -180,6 +185,9 @@ func describe(c *chain.Client, contract string, into *report.Token) []chain.Read
 			if into.Symbol == "native" { // what the network calls its own coin
 				into.Symbol = "XLM"
 			}
+			if err == nil && !plain(into.Symbol) {
+				return seen, fmt.Errorf("token %s calls itself %q, which is not a name to print", contract, into.Symbol)
+			}
 			return seen, err
 		},
 		func(ctx context.Context) (chain.Seen, error) {
@@ -195,6 +203,13 @@ func describe(c *chain.Client, contract string, into *report.Token) []chain.Read
 			return seen, nil
 		},
 	}
+}
+
+// plain says whether a token's name for itself can be printed. It is whatever the token's own code says, so it could
+// hold a new line, or characters that change how the text around it is read.
+func plain(symbol string) bool {
+	unprintable := func(r rune) bool { return !unicode.IsPrint(r) }
+	return symbol != "" && len(symbol) <= maxSymbol && strings.IndexFunc(symbol, unprintable) < 0
 }
 
 func sum(amounts []*big.Int) *big.Int {

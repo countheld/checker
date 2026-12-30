@@ -264,3 +264,20 @@ func TestTheVaultsOwnTokenIsNotAlsoSeen(t *testing.T) {
 		t.Errorf("also seen: %+v", r.AlsoSeen)
 	}
 }
+
+// A token names itself. A name with a new line in it could write a false row under the true ones.
+func TestAHostileSymbolIsRefused(t *testing.T) {
+	for name, symbol := range map[string]string{
+		"a false row":         "USDC\n  Not shown   0.00",
+		"text read backwards": "USDC\u202e",
+		"a terminal code":     "USDC\x1b[2J",
+		"very long":           strings.Repeat("A", 33),
+		"nothing":             "",
+	} {
+		s := upshift(t)
+		say(s, usdc+" symbol", fakerpc.Text(symbol))
+		if _, err := check(t, s, "upshift"); err == nil {
+			t.Errorf("%s was taken", name)
+		}
+	}
+}
