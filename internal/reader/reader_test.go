@@ -281,3 +281,15 @@ func TestAHostileSymbolIsRefused(t *testing.T) {
 		}
 	}
 }
+
+// A contract whose rent ran out is put away by the network until someone restores it. The report says so.
+func TestAnArchivedVaultIsReportedAsArchived(t *testing.T) {
+	for until, archived := range map[uint32]bool{0: true, 99: true, 100: false, 5000: false} {
+		s := upshift(t) // the fake server is at ledger 100
+		s.LiveUntil[vault] = until
+		r, err := check(t, s, "upshift")
+		if err != nil || r.Archived != archived {
+			t.Errorf("paid up to ledger %d: archived %v, %v", until, r.Archived, err)
+		}
+	}
+}

@@ -52,6 +52,8 @@ type Server struct {
 	Time   int64 // when the latest ledger closed; each earlier one closed LedgerSeconds before the next
 	// Written is the ledger a contract was last written in. When left out, it is 1.
 	Written map[string]uint32
+	// LiveUntil is the last ledger a contract's rent is paid up to. When left out, it is far off.
+	LiveUntil map[string]uint32
 	// Events are what contracts announced, oldest first.
 	Events []Event
 	// Oldest is the first ledger the server still keeps.
@@ -70,7 +72,7 @@ const LedgerSeconds = 5
 
 // New starts a server that stops when the test ends.
 func New(t *testing.T) *Server {
-	s := &Server{Calls: map[string]Answer{}, Contracts: map[string]*xdr.ScMap{}, Classic: map[string]bool{}, Code: map[string]xdr.Hash{}, Written: map[string]uint32{}, Oldest: 1, Time: 1_800_000_000}
+	s := &Server{Calls: map[string]Answer{}, Contracts: map[string]*xdr.ScMap{}, Classic: map[string]bool{}, Code: map[string]xdr.Hash{}, Written: map[string]uint32{}, LiveUntil: map[string]uint32{}, Oldest: 1, Time: 1_800_000_000}
 	web := httptest.NewServer(http.HandlerFunc(s.serve))
 	t.Cleanup(web.Close)
 	s.URL = web.URL
@@ -287,7 +289,11 @@ func (s *Server) entries(keys []string) (map[string]any, error) {
 		if !ok {
 			written = 1
 		}
-		found = append(found, map[string]any{"key": encoded, "xdr": data, "lastModifiedLedgerSeq": written})
+		until, ok := s.LiveUntil[contract]
+		if !ok {
+			until = 1_000_000
+		}
+		found = append(found, map[string]any{"key": encoded, "xdr": data, "lastModifiedLedgerSeq": written, "liveUntilLedgerSeq": until})
 	}
 	return map[string]any{"entries": found}, nil
 }

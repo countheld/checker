@@ -127,6 +127,9 @@ type Report struct {
 	// CodeChanged says that is not the code its registry entry was written against, so what the entry says about the
 	// vault may no longer be true.
 	CodeChanged bool `json:"code_changed"`
+	// Archived says the vault's storage rent ran out and the network put its contract away. Using it restores it, so
+	// nothing has used it since.
+	Archived bool `json:"archived"`
 
 	Claimed    Amount `json:"claimed"`
 	InContract Amount `json:"in_contract"`

@@ -116,8 +116,8 @@ func count(ctx context.Context, c *chain.Client, at *found, others []report.Toke
 	inWallets := make([]*big.Int, len(at.wallets))
 	seen := make([]*big.Int, len(at.wallets)*len(others))
 
-	var code map[string]string
-	reads := []chain.Read{at.claim, c.Code(&code, r.Contract)}
+	var vault chain.Running
+	reads := []chain.Read{at.claim, c.Running(&vault, r.Contract)}
 	for i, holder := range at.holders {
 		reads = append(reads, c.Balance(&inContract[i], at.asset, holder))
 	}
@@ -139,7 +139,7 @@ func count(ctx context.Context, c *chain.Client, at *found, others []report.Toke
 	if err != nil {
 		return err
 	}
-	r.Ledger, r.Code = ledger, code[r.Contract]
+	r.Ledger, r.Code, r.Archived = ledger, vault.Code, vault.Archived
 	r.Claimed = r.Asset.Of(at.claimed)
 	r.InContract = r.Asset.Of(sum(inContract))
 	r.InWallets = r.Asset.Of(sum(inWallets))

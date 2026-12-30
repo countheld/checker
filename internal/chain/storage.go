@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"math/big"
+	"strconv"
 	"strings"
 	"time"
 
@@ -87,6 +88,31 @@ func (c *Client) Storage(into *map[string]Storage, contracts ...string) Read {
 	}
 }
 
+// Running is what a contract's main entry says about how it stands.
+type Running struct {
+	Code     string // the code it runs, by its hash
+	Archived bool   // its rent ran out and the network put it away, until someone restores it
+}
+
+// Running reads the code a contract runs and whether it has been archived, both from its one main entry.
+func (c *Client) Running(into *Running, contract string) Read {
+	return func(ctx context.Context) (Seen, error) {
+		instances, ledger, err := c.instances(ctx, []string{contract})
+		if err != nil {
+			return Seen{}, err
+		}
+		found := instances[contract]
+		if found.liveUntil == nil {
+			return Seen{}, fmt.Errorf("the RPC server did not say how long %s is kept for", contract)
+		}
+		*into = Running{Archived: *found.liveUntil < ledger}
+		if hash := found.Executable.WasmHash; hash != nil {
+			into.Code = hash.HexString()
+		}
+		return Seen{Ledger: ledger, Raw: into.Code + " " + strconv.FormatBool(into.Archived)}, nil
+	}
+}
+
 // Code reads which code each contract runs, by its hash. A classic asset runs no code of its own and has "".
 func (c *Client) Code(into *map[string]string, contracts ...string) Read {
 	return func(ctx context.Context) (Seen, error) {
@@ -108,8 +134,14 @@ func (c *Client) Code(into *map[string]string, contracts ...string) Read {
 	}
 }
 
+// instance is a contract's main entry, and the last ledger its rent is paid up to.
+type instance struct {
+	xdr.ScContractInstance
+	liveUntil *uint32
+}
+
 // instances reads the main entry of each contract. All of them come from one ledger.
-func (c *Client) instances(ctx context.Context, contracts []string) (map[string]xdr.ScContractInstance, uint32, error) {
+func (c *Client) instances(ctx context.Context, contracts []string) (map[string]instance, uint32, error) {
 	keys := make([]string, len(contracts))
 	for i, contract := range contracts {
 		key, err := instanceKey(contract)
@@ -122,7 +154,7 @@ func (c *Client) instances(ctx context.Context, contracts []string) (map[string]
 	if err != nil {
 		return nil, 0, fmt.Errorf("asking the RPC server for contracts: %w", err)
 	}
-	found := map[string]xdr.ScContractInstance{}
+	found := map[string]instance{}
 	for _, entry := range resp.Entries {
 		var data xdr.LedgerEntryData
 		if err := xdr.SafeUnmarshalBase64(entry.DataXDR, &data); err != nil {
@@ -136,7 +168,7 @@ func (c *Client) instances(ctx context.Context, contracts []string) (map[string]
 		if err != nil {
 			return nil, 0, err
 		}
-		found[address] = *contract.Val.Instance
+		found[address] = instance{*contract.Val.Instance, entry.LiveUntilLedgerSeq}
 	}
 	for _, contract := range contracts {
 		if _, ok := found[contract]; !ok {

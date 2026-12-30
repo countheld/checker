@@ -49,6 +49,8 @@ Example Vault, by Example Labs
 - **Not shown** is the rest. It may be invested somewhere this program cannot see. It does not mean the money is gone.
 - A vault can be given new code. If it no longer runs the code its registry entry was written against, the report says
   so: the reading may then miss something.
+- **Archived** means the rent for storing the vault's contract ran out and the network put it away. Its numbers can
+  still be read. Using it takes restoring it first, so nothing has used it since. It does not mean money is lost.
 - **Also seen** is other tokens in those wallets, or put into the pools by them. We show the amount and put no price
   on it.
 - **Also borrowed** is other tokens those wallets owe the pools, shown the same way.

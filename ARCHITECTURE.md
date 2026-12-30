@@ -58,6 +58,7 @@ Anyone can deploy a contract that says anything, so some answers are believed on
   For any other version the date is left out.
 - **A wallet** counts only if the vault's own contract names it and it is an account. A named contract is left out.
 - **A vault's part of a strategy** is the smaller of what the vault says and what the strategy says.
+- **Archived** means the vault's own contract is paid up to a ledger that has passed. Its numbers can still be read.
 - **A token's symbol** is what it calls itself. One that is empty, very long or not printable fails the read.
 - **An issuer** holds none of its own token, though the token's contract says it holds the largest number there is.
 

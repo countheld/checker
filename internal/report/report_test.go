@@ -206,3 +206,19 @@ func TestTheTextSaysWhenTheCodeChanged(t *testing.T) {
 		}
 	}
 }
+
+func TestTheTextSaysWhenTheContractIsArchived(t *testing.T) {
+	token := Token{Symbol: "USDC", Decimals: 2}
+	zero := token.Of(new(big.Int))
+	r := Report{Name: "A", Manager: "M", Asset: token, Claimed: zero, InContract: zero, InWallets: zero, InOthers: zero, Borrowed: zero, NotShown: zero}
+	for _, archived := range []bool{false, true} {
+		r.Archived = archived
+		var out strings.Builder
+		if err := r.Write(&out); err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(out.String(), "has archived") != archived {
+			t.Errorf("archived %v, printed:\n%s", archived, out.String())
+		}
+	}
+}
