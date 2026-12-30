@@ -64,6 +64,7 @@ func upshift(t *testing.T) *fakerpc.Server {
 	s.Calls[usdc+" balance "+second] = fakerpc.Answer{Fail: fakerpc.NoTrustline}
 	say(s, other+" balance "+wallet, fakerpc.Number(0))
 	say(s, other+" balance "+second, fakerpc.Number(1500))
+	lendingPools(s, wallet, second)
 	return s
 }
 

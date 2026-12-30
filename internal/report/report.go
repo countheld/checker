@@ -64,7 +64,7 @@ func (a Amount) split() (whole, rest string) {
 	return whole, rest
 }
 
-// Holding is an amount of another token seen in a linked wallet.
+// Holding is an amount of another token that belongs to a linked wallet: held by it, or owed by it.
 type Holding struct {
 	Token  Token  `json:"token"`
 	Wallet string `json:"wallet"`
@@ -100,16 +100,19 @@ type Report struct {
 	InContract Amount `json:"in_contract"`
 	InWallets  Amount `json:"in_wallets"` // the vault's own asset, in wallets its contract names
 	InOthers   Amount `json:"in_others"`  // what other contracts, listed in Places, hold for the vault
+	Borrowed   Amount `json:"borrowed"`   // of the vault's own asset, by linked wallets; it is taken off what is seen
 	NotShown   Amount `json:"not_shown"`  // set by Finish
 
 	Wallets  []string  `json:"wallets"`
 	Places   []Place   `json:"places"`
 	AlsoSeen []Holding `json:"also_seen"` // other tokens in those wallets, which we do not put a price on
+	AlsoOwed []Holding `json:"also_owed"` // other tokens those wallets have borrowed, with no price either
 	Loans    *Loans    `json:"loans,omitempty"`
 }
 
-// Finish adds up the places and works out what is not shown: the claim, less everything seen in the vault's own asset. It is never below
-// zero, because a wallet may hold more than this vault's money.
+// Finish adds up the places and works out what is not shown: the claim, less everything seen in the vault's own asset,
+// plus what linked wallets have borrowed of it, because borrowed money is owed back. It is never below zero, because a
+// wallet may hold more than this vault's money, and never above the claim.
 func (r *Report) Finish() {
 	others := new(big.Int)
 	for _, place := range r.Places {
@@ -119,8 +122,12 @@ func (r *Report) Finish() {
 	left := new(big.Int).Sub(r.Claimed.Units, r.InContract.Units)
 	left.Sub(left, r.InWallets.Units)
 	left.Sub(left, r.InOthers.Units)
+	left.Add(left, r.Borrowed.Units)
 	if left.Sign() < 0 {
 		left.SetInt64(0)
+	}
+	if left.Cmp(r.Claimed.Units) > 0 {
+		left.Set(r.Claimed.Units)
 	}
 	r.NotShown = r.Asset.Of(left)
 }

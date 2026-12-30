@@ -67,12 +67,8 @@ func findBlend(ctx context.Context, c *chain.Client, asset string, lenders []str
 func (l *blendLoan) reads(c *chain.Client) []chain.Read {
 	return []chain.Read{
 		func(ctx context.Context) (chain.Seen, error) {
-			lender, err := chain.AddressValue(l.lender)
-			if err != nil {
-				return chain.Seen{}, err
-			}
 			var positions chain.Storage
-			seen, err := chain.Answer(c, &positions, chain.Fields, l.pool, "get_positions", lender)(ctx)
+			seen, err := readPositions(c, &positions, l.pool, l.lender)(ctx)
 			if err != nil {
 				return seen, err
 			}
@@ -92,6 +88,17 @@ func (l *blendLoan) reads(c *chain.Client) []chain.Read {
 			}
 			return chain.Answer(c, &l.rate, l.decodeReserve, l.pool, "get_reserve", asset)(ctx)
 		},
+	}
+}
+
+// readPositions asks a pool what an address has lent to it and borrowed from it.
+func readPositions(c *chain.Client, into *chain.Storage, pool, who string) chain.Read {
+	return func(ctx context.Context) (chain.Seen, error) {
+		address, err := chain.AddressValue(who)
+		if err != nil {
+			return chain.Seen{}, err
+		}
+		return chain.Answer(c, into, chain.Fields, pool, "get_positions", address)(ctx)
 	}
 }
 

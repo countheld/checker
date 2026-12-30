@@ -13,9 +13,15 @@ func (r Report) Write(w io.Writer) error {
 	p.row("In the contract", "%18s", r.InContract.Short())
 	p.row("In linked wallets", "%18s", r.InWallets.Short())
 	p.row("In other contracts", "%18s", r.InOthers.Short())
-	p.row("Not shown", "%18s%s", r.NotShown.Short(), r.atMost())
+	if !r.Borrowed.Zero() {
+		p.row("Borrowed", "%18s by linked wallets, taken off", r.Borrowed.Short())
+	}
+	p.row("Not shown", "%18s%s", r.NotShown.Short(), r.bound())
 	for _, h := range r.AlsoSeen {
 		p.row("  also seen", "%18s %s, no price", h.Amount.Short(), h.Token.Symbol)
+	}
+	for _, h := range r.AlsoOwed {
+		p.row("  also borrowed", "%18s %s, no price", h.Amount.Short(), h.Token.Symbol)
 	}
 	if l := r.Loans; l != nil {
 		p.row("Loans", "%d pools still owed %s", l.Owing, l.Owed.Short())
@@ -26,12 +32,19 @@ func (r Report) Write(w io.Writer) error {
 	return p.err
 }
 
-// atMost says that the tokens we saw but did not price would bring the number down.
-func (r Report) atMost() string {
-	if len(r.AlsoSeen) == 0 || r.NotShown.Zero() {
-		return ""
+// bound says which way the tokens we did not price would move the number: what was seen would bring it down, and what
+// was borrowed would push it up.
+func (r Report) bound() string {
+	seen, owed := len(r.AlsoSeen) > 0, len(r.AlsoOwed) > 0
+	switch {
+	case seen && owed:
+		return ", before the other tokens and loans below"
+	case seen && !r.NotShown.Zero():
+		return " at most, before the tokens below"
+	case owed:
+		return " at least, before the loans below"
 	}
-	return " at most, before the tokens below"
+	return ""
 }
 
 // printer remembers the first error, so each line does not have to check.

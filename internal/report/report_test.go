@@ -38,14 +38,18 @@ func TestAmounts(t *testing.T) {
 }
 
 func TestNotShown(t *testing.T) {
-	for name, tt := range map[string]struct{ claimed, contract, wallets, others, want int64 }{
-		"some is not shown":              {100, 20, 30, 10, 40},
-		"all is shown":                   {100, 100, 0, 0, 0},
-		"wallets hold more than claimed": {100, 20, 500, 0, 0},
-		"nothing is shown":               {100, 0, 0, 0, 100},
+	for name, tt := range map[string]struct{ claimed, contract, wallets, others, borrowed, want int64 }{
+		"some is not shown":               {100, 20, 30, 10, 0, 40},
+		"all is shown":                    {100, 100, 0, 0, 0, 0},
+		"wallets hold more than claimed":  {100, 20, 500, 0, 0, 0},
+		"nothing is shown":                {100, 0, 0, 0, 0, 100},
+		"borrowed money is not counted":   {100, 20, 30, 10, 25, 65},
+		"borrowed and moved to the vault": {100, 100, 0, 0, 30, 30},
+		"never more than the claim":       {100, 20, 30, 0, 900, 100},
 	} {
 		r := Report{Asset: usdc, Claimed: amount(tt.claimed), InContract: amount(tt.contract), InWallets: amount(tt.wallets),
-			Places: []Place{{Amount: amount(tt.others)}, {Amount: amount(0)}}}
+			Borrowed: amount(tt.borrowed),
+			Places:   []Place{{Amount: amount(tt.others)}, {Amount: amount(0)}}}
 		r.Finish()
 		if r.NotShown.Units.Cmp(big.NewInt(tt.want)) != 0 {
 			t.Errorf("%s: got %s, want %d", name, r.NotShown.Units, tt.want)
@@ -60,7 +64,7 @@ func example() Report {
 	r := Report{
 		ID: "a", Name: "Vault A", Manager: "M", Ledger: 5, Time: time.Date(2026, 12, 26, 9, 30, 0, 0, time.UTC),
 		Asset: usdc, Claimed: amount(1000_0000000), InContract: amount(100_0000000), InWallets: amount(0),
-		Wallets: []string{"G"}, Places: []Place{}, AlsoSeen: []Holding{},
+		Borrowed: amount(0), Wallets: []string{"G"}, Places: []Place{}, AlsoSeen: []Holding{}, AlsoOwed: []Holding{},
 	}
 	r.Finish()
 	return r
@@ -94,6 +98,26 @@ func TestText(t *testing.T) {
 	}
 }
 
+func TestTextSaysWhichWayTheUnpricedTokensCount(t *testing.T) {
+	loan := []Holding{{Token: Token{Symbol: "XYZ"}, Wallet: "G", Amount: amount(2_0000000)}}
+	seen := []Holding{{Token: Token{Symbol: "ABC"}, Wallet: "G", Amount: amount(5_0000000)}}
+	for want, r := range map[string]func(*Report){
+		"at least, before the loans below":        func(r *Report) { r.AlsoOwed = loan },
+		"before the other tokens and loans below": func(r *Report) { r.AlsoOwed, r.AlsoSeen = loan, seen },
+		"40.00 by linked wallets, taken off":      func(r *Report) { r.Borrowed = amount(40_0000000) },
+	} {
+		report := example()
+		r(&report)
+		var out bytes.Buffer
+		if err := report.Write(&out); err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(out.String(), want) {
+			t.Errorf("%q is not in:\n%s", want, out.String())
+		}
+	}
+}
+
 type fullDisk struct{ room int }
 
 func (d *fullDisk) Write(p []byte) (int, error) {
@@ -118,7 +142,7 @@ func TestJSONKeepsEveryDigit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{`"claimed":"12345678901234.5678901"`, `"also_seen":[]`, `"places":[]`, `"in_others":"0"`, `"not_shown":"900"`} {
+	for _, want := range []string{`"claimed":"12345678901234.5678901"`, `"also_seen":[]`, `"places":[]`, `"in_others":"0"`, `"borrowed":"0"`, `"also_owed":[]`, `"not_shown":"900"`} {
 		if !strings.Contains(string(out), want) {
 			t.Errorf("%s is not in %s", want, out)
 		}

@@ -56,7 +56,7 @@ func Read(ctx context.Context, c *chain.Client, v registry.Vault) (report.Report
 	}
 	r := report.Report{
 		ID: v.ID, Name: v.Name, Manager: v.Manager, Contract: v.Contract,
-		Wallets: at.wallets, Places: []report.Place{}, AlsoSeen: []report.Holding{},
+		Wallets: at.wallets, Places: []report.Place{}, AlsoSeen: []report.Holding{}, AlsoOwed: []report.Holding{},
 	}
 	others := make([]report.Token, len(v.WalletTokens))
 	reads := append([]chain.Read{c.Time(&r.Time)}, describe(c, at.asset, &r.Asset)...)
@@ -66,7 +66,11 @@ func Read(ctx context.Context, c *chain.Client, v registry.Vault) (report.Report
 	if err := c.All(ctx, reads...); err != nil {
 		return report.Report{}, err
 	}
-	if err := count(ctx, c, at, others, &r); err != nil {
+	owes, err := findDebts(ctx, c, at.wallets)
+	if err != nil {
+		return report.Report{}, err
+	}
+	if err := count(ctx, c, at, others, owes, &r); err != nil {
 		return report.Report{}, err
 	}
 	if at.loans != nil {
@@ -79,7 +83,7 @@ func Read(ctx context.Context, c *chain.Client, v registry.Vault) (report.Report
 }
 
 // count fills in the amounts, all true at the same moment.
-func count(ctx context.Context, c *chain.Client, at *found, others []report.Token, r *report.Report) error {
+func count(ctx context.Context, c *chain.Client, at *found, others []report.Token, owes *debts, r *report.Report) error {
 	inContract := make([]*big.Int, len(at.holders))
 	inWallets := make([]*big.Int, len(at.wallets))
 	seen := make([]*big.Int, len(at.wallets)*len(others))
@@ -97,6 +101,7 @@ func count(ctx context.Context, c *chain.Client, at *found, others []report.Toke
 	for _, p := range at.places {
 		reads = append(reads, p.reads...)
 	}
+	reads = append(reads, owes.reads(c)...)
 	ledger, err := c.OneMoment(ctx, reads...)
 	if err != nil {
 		return err
@@ -105,6 +110,11 @@ func count(ctx context.Context, c *chain.Client, at *found, others []report.Toke
 	r.Claimed = r.Asset.Of(at.claimed)
 	r.InContract = r.Asset.Of(sum(inContract))
 	r.InWallets = r.Asset.Of(sum(inWallets))
+	borrowed, alsoOwed, err := owes.owed(r.Asset.Contract)
+	if err != nil {
+		return err
+	}
+	r.Borrowed, r.AlsoOwed = r.Asset.Of(borrowed), alsoOwed
 	for _, p := range at.places {
 		held, err := p.held()
 		if err != nil {
