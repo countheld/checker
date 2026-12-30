@@ -178,6 +178,9 @@ func (c *Client) Balance(into **big.Int, token, holder string) Read {
 			return Seen{}, err
 		}
 		seen, err := c.Number(into, token, "balance", who)(ctx)
+		if err == nil && (*into).Sign() < 0 {
+			return Seen{}, fmt.Errorf("balance on %s: %s has %s, which is below zero", token, holder, *into)
+		}
 		var refused *RefusedError
 		if !errors.As(err, &refused) || (refused.Code != noTrustline && refused.Code != noAccount) {
 			return seen, err

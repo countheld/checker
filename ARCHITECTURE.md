@@ -56,7 +56,7 @@ Anyone can deploy a contract that says anything, so some answers are believed on
   because a newer factory makes pools with the same code that the older one does not know.
 - **A date for an operator's setting** comes from events, and only for two versions of Upshift's code, told by hash.
   For any other version the date is left out.
-- **A wallet** counts only if the vault's own contract names it.
+- **A wallet** counts only if the vault's own contract names it and it is an account. A named contract is left out.
 
 A vault's own claim is not believed or doubted. It is the thing being compared.
 

@@ -161,3 +161,33 @@ func TestEveryVaultInTheRegistryHasAReader(t *testing.T) {
 		t.Error("an unknown reader was accepted")
 	}
 }
+
+// A vault's admin can name any address as a wallet. A contract, such as a lending pool, holds other people's money.
+func TestAContractNamedAsAWalletIsNotCounted(t *testing.T) {
+	s := upshift(t)
+	say(s, vault+" get_subaccounts", fakerpc.List(fakerpc.Address(wallet), fakerpc.Address(pool4), fakerpc.Address(second)))
+	say(s, usdc+" balance "+pool4, fakerpc.Number(500_000_000))
+	say(s, other+" balance "+pool4, fakerpc.Number(0))
+	r, err := check(t, s, "upshift", other)
+	if err != nil {
+		t.Fatal(err)
+	}
+	amounts(t, r, "1000", "100.5", "200", "699.5")
+	if !slices.Equal(r.Wallets, []string{wallet, second}) {
+		t.Errorf("wallets: %v", r.Wallets)
+	}
+}
+
+// The site cannot show an amount below zero, so one vault that gives one must fail on its own.
+func TestAnAmountBelowZeroIsAnError(t *testing.T) {
+	for _, question := range []string{
+		vault + " total_assets", vault + " get_deployed_assets", usdc + " balance " + vault, usdc + " balance " + wallet,
+		other + " balance " + second,
+	} {
+		s := upshift(t)
+		say(s, question, fakerpc.Number(-1))
+		if r, err := check(t, s, "upshift", other); err == nil || !strings.Contains(err.Error(), "below zero") {
+			t.Errorf("%q: got %+v, %v", question, r, err)
+		}
+	}
+}

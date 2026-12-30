@@ -17,3 +17,4 @@
 - [x] 1.13 What linked wallets have put into the three Blend pools (30 Dec 2026)
 - [x] 1.14 Saying when a vault no longer runs the code its entry was written against (30 Dec 2026)
 - [x] 1.15 Counting only a vault's own part of a strategy that others share (30 Dec 2026)
+- [x] 1.16 Not counting a contract named as a wallet, and refusing amounts below zero (30 Dec 2026)

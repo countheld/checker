@@ -5,7 +5,10 @@ import (
 	"context"
 	"fmt"
 	"math/big"
+	"slices"
 	"time"
+
+	"github.com/stellar/go-stellar-sdk/strkey"
 
 	"github.com/countheld/registry"
 
@@ -56,6 +59,7 @@ func Read(ctx context.Context, c *chain.Client, v registry.Vault) (report.Report
 	if err != nil {
 		return report.Report{}, err
 	}
+	at.wallets = accounts(at.wallets)
 	r := report.Report{
 		ID: v.ID, Name: v.Name, Manager: v.Manager, Contract: v.Contract,
 		Wallets: at.wallets, Places: []report.Place{}, AlsoSeen: []report.Holding{}, AlsoOwed: []report.Holding{},
@@ -86,6 +90,9 @@ func Read(ctx context.Context, c *chain.Client, v registry.Vault) (report.Report
 		}
 	}
 	r.CodeChanged = r.Code != v.Code
+	if err := notBelowZero(r); err != nil {
+		return report.Report{}, err
+	}
 	r.Finish()
 	return r, nil
 }
@@ -188,6 +195,29 @@ func sum(amounts []*big.Int) *big.Int {
 		total.Add(total, amount)
 	}
 	return total
+}
+
+// accounts keeps the addresses that are accounts, which are what a wallet is here. A vault can name a contract instead,
+// and a contract such as a lending pool holds other people's money, so its balance says nothing about the vault.
+func accounts(addresses []string) []string {
+	return slices.DeleteFunc(addresses, func(a string) bool { return !strkey.IsValidEd25519PublicKey(a) })
+}
+
+// notBelowZero refuses a report with an amount no vault can have. Balances are checked as they are read.
+func notBelowZero(r report.Report) error {
+	amounts := []report.Amount{r.Claimed}
+	if r.ByHand != nil {
+		amounts = append(amounts, r.ByHand.Amount)
+	}
+	for _, place := range r.Places {
+		amounts = append(amounts, place.Amount)
+	}
+	for _, amount := range amounts {
+		if amount.Units.Sign() < 0 {
+			return fmt.Errorf("an amount of %s %s is below zero", amount, r.Asset.Symbol)
+		}
+	}
+	return nil
 }
 
 // unique drops repeats and anything already in skip, so no wallet is counted twice.

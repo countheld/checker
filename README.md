@@ -93,6 +93,9 @@ The vaults come from the [registry](https://github.com/countheld/registry). To u
 - Who else holds a part of a strategy that several share. A vault gets its own part only, and when the pool has less
   than the strategy records it owes all of them, that part is cut in the same proportion.
 - Tokens in a linked wallet that the registry does not name yet.
+- Whether a named wallet belongs to the manager. The vault's contract lets its admin name any address. A contract named
+  this way is not counted, but an account is, so look at a wallet's history before you rely on it.
+- A wallet that two vaults both name. Each counts it.
 
 ## Licence
 
