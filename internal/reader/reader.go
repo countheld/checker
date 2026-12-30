@@ -67,11 +67,11 @@ func Read(ctx context.Context, c *chain.Client, v registry.Vault) (report.Report
 	if err := c.All(ctx, reads...); err != nil {
 		return report.Report{}, err
 	}
-	owes, err := findDebts(ctx, c, at.wallets)
+	kept, err := findBooks(ctx, c, at.wallets)
 	if err != nil {
 		return report.Report{}, err
 	}
-	if err := count(ctx, c, at, others, owes, &r); err != nil {
+	if err := count(ctx, c, at, others, kept, &r); err != nil {
 		return report.Report{}, err
 	}
 	if at.byHand != nil && at.byHand.when != nil {
@@ -89,7 +89,7 @@ func Read(ctx context.Context, c *chain.Client, v registry.Vault) (report.Report
 }
 
 // count fills in the amounts, all true at the same moment.
-func count(ctx context.Context, c *chain.Client, at *found, others []report.Token, owes *debts, r *report.Report) error {
+func count(ctx context.Context, c *chain.Client, at *found, others []report.Token, kept *books, r *report.Report) error {
 	inContract := make([]*big.Int, len(at.holders))
 	inWallets := make([]*big.Int, len(at.wallets))
 	seen := make([]*big.Int, len(at.wallets)*len(others))
@@ -107,7 +107,7 @@ func count(ctx context.Context, c *chain.Client, at *found, others []report.Toke
 	for _, p := range at.places {
 		reads = append(reads, p.reads...)
 	}
-	reads = append(reads, owes.reads(c)...)
+	reads = append(reads, kept.reads(c)...)
 	if at.byHand != nil {
 		reads = append(reads, at.byHand.reads...)
 	}
@@ -122,7 +122,7 @@ func count(ctx context.Context, c *chain.Client, at *found, others []report.Toke
 	if at.byHand != nil {
 		r.ByHand = &report.ByHand{Amount: r.Asset.Of(at.byHand.amount())}
 	}
-	borrowed, alsoOwed, err := owes.owed(r.Asset.Contract)
+	borrowed, alsoOwed, err := kept.owed(r.Asset.Contract)
 	if err != nil {
 		return err
 	}
@@ -140,6 +140,14 @@ func count(ctx context.Context, c *chain.Client, at *found, others []report.Toke
 				r.AlsoSeen = append(r.AlsoSeen, report.Holding{Token: token, Wallet: wallet, Amount: amount})
 			}
 		}
+	}
+	deposits, alsoSeen, err := kept.put(r.Asset.Contract, r.AlsoSeen)
+	if err != nil {
+		return err
+	}
+	r.AlsoSeen = alsoSeen
+	for _, d := range deposits {
+		r.Places = append(r.Places, report.Place{Contract: d.pool, Amount: r.Asset.Of(d.amount)})
 	}
 	return nil
 }

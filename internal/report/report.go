@@ -71,7 +71,7 @@ type Holding struct {
 	Amount Amount `json:"amount"`
 }
 
-// Place is money that another contract holds for the vault, by that contract's own books.
+// Place is money that another contract holds for the vault or its linked wallets, by that contract's own books.
 type Place struct {
 	Contract string `json:"contract"`
 	Amount   Amount `json:"amount"`
@@ -113,7 +113,7 @@ type Report struct {
 	Claimed    Amount `json:"claimed"`
 	InContract Amount `json:"in_contract"`
 	InWallets  Amount `json:"in_wallets"` // the vault's own asset, in wallets its contract names
-	InOthers   Amount `json:"in_others"`  // what other contracts, listed in Places, hold for the vault
+	InOthers   Amount `json:"in_others"`  // what other contracts, listed in Places, hold for it
 	Borrowed   Amount `json:"borrowed"`   // of the vault's own asset, by linked wallets; it is taken off what is seen
 	NotShown   Amount `json:"not_shown"`  // set by Finish
 

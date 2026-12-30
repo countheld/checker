@@ -40,12 +40,13 @@ Example Vault, by Example Labs
 - **Claimed** is the total the vault's own contract reports.
 - **In the contract** is the vault's money that sits in its own contracts.
 - **In linked wallets** is the vault's money in wallets that the contract itself names. We never guess who owns a wallet.
-- **In other contracts** is money that another contract, such as a lending pool, holds for the vault by its own books.
-  We believe a pool only if it runs the real pool code.
+- **In other contracts** is money that another contract, such as a lending pool, holds for the vault or its linked
+  wallets by its own books. We believe a pool only if it runs the real pool code.
 - **Borrowed** is what those wallets owe [Blend](https://www.blend.capital) lending pools in the vault's own asset.
   Borrowed money has to be paid back, so it is taken off what was seen. The line appears only when there is a loan.
 - **Not shown** is the rest. It may be invested somewhere this program cannot see. It does not mean the money is gone.
-- **Also seen** is other tokens in those wallets. We show the amount and put no price on it.
+- **Also seen** is other tokens in those wallets, or put into the pools by them. We show the amount and put no price
+  on it.
 - **Also borrowed** is other tokens those wallets owe the pools, shown the same way.
 
 Vaults that lend also show what is still owed to them.
@@ -85,8 +86,10 @@ The vaults come from the [registry](https://github.com/countheld/registry). To u
 
 - Money on other chains, in banks, or in contracts that the vault's own contract does not name.
 - Money in a kind of contract it does not know yet. That stays under "not shown".
-- Loans outside three Blend V2 pools (Fixed, Fixed v2.1 and YieldBlox). A wallet that borrowed anywhere else looks
-  as if it owes nothing.
+- Loans and deposits of linked wallets outside three Blend V2 pools (Fixed, Fixed v2.1 and YieldBlox). A wallet that
+  borrowed anywhere else looks as if it owes nothing.
+- How a strategy shared by several DeFindex vaults is split between them. Each vault is checked against everything the
+  pool holds for that strategy.
 - Tokens in a linked wallet that the registry does not name yet.
 
 ## Licence
