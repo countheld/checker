@@ -21,7 +21,8 @@ type loan struct {
 }
 
 // findDefa reads DeFa's invoice pools. One contract counts for all the pools and lists them; each pool keeps its own
-// loan. The money is lent out, so there is no wallet to look in.
+// loan. The money is lent out to borrowers, so there is no wallet to count. A pool also names a treasury account, which
+// insurance is paid in from. It does not record lent money as kept there, so it is not counted.
 func findDefa(ctx context.Context, c *chain.Client, v registry.Vault) (*found, error) {
 	var counter, kept map[string]chain.Storage
 	countRead := c.Storage(&counter, v.Contract)

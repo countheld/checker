@@ -95,6 +95,7 @@ The vaults come from the [registry](https://github.com/countheld/registry). To u
 - Who else holds a part of a strategy that several share. A vault gets its own part only, as far as the strategy's
   own books agree. When the pool has less than the strategy records it owes all of them, that part is cut in the same
   proportion.
+- Money in DeFa's treasury account. Its pools name one, but do not record lent money as kept there.
 - Tokens in a linked wallet that the registry does not name yet.
 - Whether a named wallet belongs to the manager. The vault's contract lets its admin name any address. A contract named
   this way is not counted, but an account is, so look at a wallet's history before you rely on it.
