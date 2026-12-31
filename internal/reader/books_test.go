@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/countheld/checker/internal/chain"
+
 	"github.com/stellar/go-stellar-sdk/xdr"
 
 	"github.com/countheld/checker/internal/fakerpc"
@@ -135,5 +137,17 @@ func TestAPositionThatAppearsMidwayFailsTheReport(t *testing.T) {
 	}
 	if _, _, err := b.put(usdc, nil); err == nil || !strings.Contains(err.Error(), "while we were reading") {
 		t.Errorf("a deposit: got %v", err)
+	}
+}
+
+// A vault can name more wallets at any time, and what must be read within one ledger cannot grow with each of them.
+func TestMoreWalletsDoNotAddToWhatMustBeReadAtOnce(t *testing.T) {
+	kept := &books{reserves: []*poolToken{{}}}
+	for range 4 * len(blendPools) {
+		kept.wallets = append(kept.wallets, &walletInPool{})
+	}
+	moving, steady := kept.reads(chain.New("http://127.0.0.1:1", 0))
+	if len(moving) != 1 || len(steady) != len(kept.wallets) {
+		t.Fatalf("%d reads must land together and %d are asked around them", len(moving), len(steady))
 	}
 }

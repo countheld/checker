@@ -26,3 +26,4 @@
 - [x] 1.22 Refusing a token symbol that could write false lines into a report (30 Dec 2026)
 - [x] 1.23 Saying when the network has archived a vault's contract (30 Dec 2026)
 - [x] 1.24 Reading a vault whose wallets hold many tokens (31 Dec 2026)
+- [x] 1.25 Keeping a vault readable when it names more wallets (31 Dec 2026)

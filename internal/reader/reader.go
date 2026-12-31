@@ -132,7 +132,8 @@ func count(ctx context.Context, c *chain.Client, at *found, others []report.Toke
 	for _, p := range at.places {
 		reads = append(reads, p.reads...)
 	}
-	reads = append(reads, kept.reads(c)...)
+	moving, held := kept.reads(c)
+	reads, steady = append(reads, moving...), append(steady, held...)
 	reads = append(reads, at.reads...)
 	if at.byHand != nil {
 		reads = append(reads, at.byHand.reads...)

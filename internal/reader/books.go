@@ -109,16 +109,16 @@ func (b *books) findReserves(ctx context.Context, c *chain.Client, pool string) 
 	return nil
 }
 
-// reads asks again what each wallet has and owes, and what that is worth now.
-func (b *books) reads(c *chain.Client) []chain.Read {
-	var reads []chain.Read
+// reads asks again what each wallet has and owes, and what that is worth now. The pools' rates are moving: they grow
+// with every ledger. What a wallet has is steady: it changes only when somebody acts.
+func (b *books) reads(c *chain.Client) (moving, steady []chain.Read) {
 	for _, in := range b.wallets {
-		reads = append(reads, in.read(c))
+		steady = append(steady, in.read(c))
 	}
 	for _, r := range b.reserves {
-		reads = append(reads, r.read(c))
+		moving = append(moving, r.read(c))
 	}
-	return reads
+	return moving, steady
 }
 
 // owed adds up the debts in the vault's own asset, and lists the debts in other tokens. It rounds up, so a debt is
