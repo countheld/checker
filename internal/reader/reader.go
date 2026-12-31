@@ -68,6 +68,7 @@ func Read(ctx context.Context, c *chain.Client, v registry.Vault) (report.Report
 	r := report.Report{
 		ID: v.ID, Name: v.Name, Manager: v.Manager, Contract: v.Contract,
 		Wallets: at.wallets, Places: []report.Place{}, AlsoSeen: []report.Holding{}, AlsoOwed: []report.Holding{},
+		Unlisted: []report.Arrival{},
 	}
 	// The entry may name the vault's own token too. Those balances are already counted.
 	tokens := slices.DeleteFunc(slices.Clone(v.WalletTokens), func(token string) bool { return token == at.asset })
@@ -101,6 +102,10 @@ func Read(ctx context.Context, c *chain.Client, v registry.Vault) (report.Report
 		if r.Loans, err = at.loans(r.Time, r.Asset); err != nil {
 			return report.Report{}, err
 		}
+	}
+	// This is no amount, only something for someone to look at, so it need not be of the same moment.
+	if r.Unlisted, err = unlisted(ctx, c, v, at.asset, at.wallets, r.Ledger); err != nil {
+		return report.Report{}, err
 	}
 	r.CodeChanged = r.Code != v.Code
 	if err := notBelowZero(r); err != nil {

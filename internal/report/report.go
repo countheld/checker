@@ -114,6 +114,12 @@ type Setting struct {
 	Change Amount    `json:"change"` // how far it moved, below zero when it went down
 }
 
+// Arrival is a token that moved to a wallet, or was made for it.
+type Arrival struct {
+	Token  string `json:"token"` // its contract
+	Wallet string `json:"wallet"`
+}
+
 // Report is what the checker found out about one vault. Every amount was true at the same moment.
 type Report struct {
 	ID       string    `json:"id"`
@@ -142,6 +148,8 @@ type Report struct {
 	Places   []Place   `json:"places"`
 	AlsoSeen []Holding `json:"also_seen"` // other tokens in those wallets, which we do not put a price on
 	AlsoOwed []Holding `json:"also_owed"` // other tokens those wallets have borrowed, with no price either
+	// Unlisted are tokens that arrived in those wallets lately and that nothing names, so someone should look.
+	Unlisted []Arrival `json:"unlisted"`
 	Loans    *Loans    `json:"loans,omitempty"`
 	ByHand   *ByHand   `json:"by_hand,omitempty"`
 }

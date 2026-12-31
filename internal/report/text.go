@@ -32,6 +32,9 @@ func (r Report) Write(w io.Writer) error {
 	for _, h := range r.AlsoOwed {
 		p.row("  also borrowed", "%18s %s, no price", h.Amount.Short(), h.Token.Symbol)
 	}
+	for _, a := range r.Unlisted {
+		p.row("  new, not listed", "%s arrived at %s", a.Token, a.Wallet)
+	}
 	if h := r.ByHand; h != nil {
 		p.row("Operator can set", "%18s", h.Amount.Short())
 		switch {

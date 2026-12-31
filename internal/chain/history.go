@@ -98,39 +98,51 @@ func (c *Client) LastEvent(ctx context.Context, contract, name string, upTo uint
 	if err != nil {
 		return nil, time.Time{}, err
 	}
+	err = c.eachEvent(ctx, request, upTo, func(e protocol.EventInfo) (err error) {
+		last, err = decodeEvent(e)
+		return err
+	})
+	if err != nil {
+		return nil, time.Time{}, fmt.Errorf("the events of %s: %w", contract, err)
+	}
+	return last, since, nil
+}
+
+// eachEvent hands take every event the request matches, oldest first, up to ledger upTo.
+func (c *Client) eachEvent(ctx context.Context, request protocol.GetEventsRequest, upTo uint32, take func(protocol.EventInfo) error) error {
 	var before protocol.Cursor
 	for range eventPages {
 		resp, err := c.rpc.GetEvents(ctx, request)
 		if err != nil {
-			return nil, time.Time{}, fmt.Errorf("asking for the events of %s: %w", contract, err)
+			return fmt.Errorf("asking for them: %w", err)
 		}
 		for _, e := range resp.Events {
 			if e.Ledger < 0 || uint32(e.Ledger) > upTo {
 				continue
 			}
-			if last, err = decodeEvent(e); err != nil {
-				return nil, time.Time{}, fmt.Errorf("an event of %s: %w", contract, err)
+			if err := take(e); err != nil {
+				return err
 			}
 		}
 		cursor, err := protocol.ParseCursor(resp.Cursor)
 		if err != nil {
-			return nil, time.Time{}, fmt.Errorf("the events of %s: %w", contract, err)
+			return err
 		}
 		// A full page may have stopped part way through a ledger.
 		if cursor.Ledger > upTo || (cursor.Ledger == upTo && len(resp.Events) < eventPage) {
-			return last, since, nil
+			return nil
 		}
 		if cursor == before { // the server has not seen that far yet
 			select {
 			case <-ctx.Done():
-				return nil, time.Time{}, ctx.Err()
+				return ctx.Err()
 			case <-time.After(c.pause):
 			}
 		}
 		before = cursor
 		request.StartLedger, request.Pagination.Cursor = 0, &cursor
 	}
-	return nil, time.Time{}, fmt.Errorf("the events of %s did not reach ledger %d", contract, upTo)
+	return fmt.Errorf("they did not reach ledger %d", upTo)
 }
 
 // kept returns the first ledger we ask about, and a moment by which it had closed.

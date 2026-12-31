@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strconv"
 	"sync"
 	"testing"
@@ -33,6 +34,28 @@ type Event struct {
 	Contract, Name string
 	Ledger         uint32
 	Value          xdr.ScVal
+	Topics         []xdr.ScVal // what follows the name, such as who a token moved between
+}
+
+// filter is one question about events: from these contracts, or any, whose topics fit one of these patterns.
+type filter struct {
+	ContractIDs []string   `json:"contractIds"`
+	Topics      [][]string `json:"topics"`
+}
+
+func (f filter) wants(contract string, topics []string) bool {
+	fits := func(pattern []string) bool {
+		for i, want := range pattern {
+			if want == protocol.WildCardZeroOrMore {
+				return true
+			}
+			if i >= len(topics) || (want != protocol.WildCardExactOne && want != topics[i]) {
+				return false
+			}
+		}
+		return len(pattern) == len(topics)
+	}
+	return (len(f.ContractIDs) == 0 || slices.Contains(f.ContractIDs, contract)) && slices.ContainsFunc(f.Topics, fits)
 }
 
 // Server holds what the fake chain says. Set the fields before the first request.
@@ -106,11 +129,8 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 			Transaction string   `json:"transaction"`
 			Keys        []string `json:"keys"`
 			StartLedger uint32   `json:"startLedger"`
-			Filters     []struct {
-				ContractIDs []string   `json:"contractIds"`
-				Topics      [][]string `json:"topics"`
-			} `json:"filters"`
-			Pagination struct {
+			Filters     []filter `json:"filters"`
+			Pagination  struct {
 				Cursor string `json:"cursor"`
 				Limit  int    `json:"limit"`
 			} `json:"pagination"`
@@ -141,13 +161,12 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 		}}}
 	case "getEvents":
 		p := request.Params
-		if len(p.Filters) != 1 || len(p.Filters[0].ContractIDs) != 1 || len(p.Filters[0].Topics) != 1 ||
-			len(p.Filters[0].Topics[0]) != 2 || p.Filters[0].Topics[0][1] != "**" {
-			err = fmt.Errorf("events must be asked for by one contract and one name")
+		tooMany := func(f filter) bool { return len(f.Topics) > protocol.MaxTopicsLimit }
+		if len(p.Filters) == 0 || len(p.Filters) > protocol.MaxFiltersLimit || slices.ContainsFunc(p.Filters, tooMany) {
+			err = fmt.Errorf("a server does not take that many questions at once, or none")
 			break
 		}
-		result, err = s.events(p.Filters[0].ContractIDs[0], p.Filters[0].Topics[0][0],
-			p.StartLedger, p.Pagination.Cursor, p.Pagination.Limit, ledger+s.Since)
+		result, err = s.events(p.Filters, p.StartLedger, p.Pagination.Cursor, p.Pagination.Limit, ledger+s.Since)
 	default:
 		err = fmt.Errorf("the checker must only read, and asked for %q", request.Method)
 	}
@@ -195,7 +214,7 @@ func (s *Server) simulate(envelope string) (map[string]any, error) {
 }
 
 // events answers one page: those from start, or after the cursor, looking through at most Window ledgers.
-func (s *Server) events(contract, topic string, start uint32, cursor string, limit int, latest uint32) (map[string]any, error) {
+func (s *Server) events(filters []filter, start uint32, cursor string, limit int, latest uint32) (map[string]any, error) {
 	after := -1 // the index of the last event already given
 	if cursor != "" {
 		from, err := protocol.ParseCursor(cursor)
@@ -211,21 +230,21 @@ func (s *Server) events(contract, topic string, start uint32, cursor string, lim
 	if s.Window > 0 {
 		end = min(end, start+s.Window)
 	}
-	name, err := xdr.MarshalBase64(Symbol(""))
-	if err != nil {
-		return nil, err
-	}
 	found := []any{}
 	reached := protocol.Cursor{Ledger: end}
 	for i, e := range s.Events {
 		if i <= after || e.Ledger < start || e.Ledger > end {
 			continue
 		}
-		name, err = xdr.MarshalBase64(Symbol(e.Name))
-		if err != nil {
-			return nil, err
+		var topics []string
+		for _, v := range append([]xdr.ScVal{Symbol(e.Name)}, e.Topics...) {
+			topic, err := xdr.MarshalBase64(v)
+			if err != nil {
+				return nil, err
+			}
+			topics = append(topics, topic)
 		}
-		if e.Contract != contract || name != topic {
+		if !slices.ContainsFunc(filters, func(f filter) bool { return f.wants(e.Contract, topics) }) {
 			continue
 		}
 		value, err := xdr.MarshalBase64(e.Value)
@@ -234,7 +253,7 @@ func (s *Server) events(contract, topic string, start uint32, cursor string, lim
 		}
 		found = append(found, map[string]any{
 			"type": "contract", "ledger": e.Ledger, "contractId": e.Contract,
-			"ledgerClosedAt": s.ClosedAt(e.Ledger).Format(time.RFC3339), "topic": []string{name}, "value": value,
+			"ledgerClosedAt": s.ClosedAt(e.Ledger).Format(time.RFC3339), "topic": topics, "value": value,
 		})
 		if len(found) == limit {
 			// The event number in the cursor holds how far the list was read.

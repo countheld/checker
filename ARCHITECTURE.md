@@ -33,7 +33,10 @@ registry (another repository)     which vaults, and how to read each
    hold, are therefore read before and after, not among the rest, and must not have changed.
 5. **History.** If part of the claim can be set by an operator, when that last happened is looked up, no later than the
    ledger of step 4.
-6. **Finish.** `report.Finish` works out what is not shown:
+6. **New tokens.** The server is asked for every `transfer` and `mint` to a linked wallet that it still keeps. A token
+   that nothing names is put in the report as `unlisted`, for someone to look at. It is not an amount and counts for
+   nothing.
+7. **Finish.** `report.Finish` works out what is not shown:
    claim - in the contract - in wallets - in other contracts + borrowed, never below zero or above the claim.
 
 ## The kinds of vault
