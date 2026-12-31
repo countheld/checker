@@ -27,10 +27,16 @@ func (r Report) Write(w io.Writer) error {
 	}
 	p.row("Not shown", "%18s%s", r.NotShown.Short(), r.bound())
 	for _, h := range r.AlsoSeen {
-		p.row("  also seen", "%18s %s, no price", h.Amount.Short(), h.Token.Symbol)
+		p.row("  also seen", "%18s %s, %s", h.Amount.Short(), h.Token.Symbol, r.priceOf(h))
 	}
 	for _, h := range r.AlsoOwed {
-		p.row("  also borrowed", "%18s %s, no price", h.Amount.Short(), h.Token.Symbol)
+		p.row("  also borrowed", "%18s %s, %s", h.Amount.Short(), h.Token.Symbol, r.priceOf(h))
+	}
+	if r.OtherWorth != nil {
+		p.row("  priced ones", "%18s %s at published prices, not counted above", r.OtherWorth.Short(), r.Asset.Symbol)
+	}
+	if r.PriceError != "" {
+		p.row("  no prices", "%s", r.PriceError)
 	}
 	for _, a := range r.Unlisted {
 		p.row("  new, not listed", "%s arrived at %s", a.Token, a.Wallet)
@@ -55,6 +61,14 @@ func (r Report) Write(w io.Writer) error {
 	return p.err
 }
 
+// priceOf says what a holding is worth, if a price is published.
+func (r Report) priceOf(h Holding) string {
+	if h.Price == nil {
+		return "no price"
+	}
+	return fmt.Sprintf("worth %s %s at $%s", h.Price.Worth.Short(), r.Asset.Symbol, h.Price.USD)
+}
+
 // day writes a date.
 func day(t time.Time) string { return t.Format("2 Jan 2006") }
 
@@ -69,7 +83,7 @@ func moved(change Amount) string {
 	return "to the same number"
 }
 
-// bound says which way the tokens we did not price would move the number: what was seen would bring it down, and what
+// bound says which way the tokens not counted would move the number: what was seen would bring it down, and what
 // was borrowed would push it up.
 func (r Report) bound() string {
 	seen, owed := len(r.AlsoSeen) > 0, len(r.AlsoOwed) > 0

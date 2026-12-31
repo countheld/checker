@@ -28,3 +28,4 @@
 - [x] 1.24 Reading a vault whose wallets hold many tokens (31 Dec 2026)
 - [x] 1.25 Keeping a vault readable when it names more wallets (31 Dec 2026)
 - [x] 1.26 Noticing a token that arrives in a linked wallet and is not listed (31 Dec 2026)
+- [x] 1.27 Valuing other tokens where a price is published on Stellar (31 Dec 2026)

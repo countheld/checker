@@ -83,6 +83,14 @@ type Holding struct {
 	Token  Token  `json:"token"`
 	Wallet string `json:"wallet"`
 	Amount Amount `json:"amount"`
+	Price  *Price `json:"price,omitempty"` // left out when no fresh price is published
+}
+
+// Price is a published price of one token, and what a holding comes to at it.
+type Price struct {
+	USD   Amount    `json:"usd"`
+	At    time.Time `json:"at"`    // when it was published
+	Worth Amount    `json:"worth"` // in the vault's own asset
 }
 
 // Place is money that another contract holds for the vault or its linked wallets, by that contract's own books.
@@ -146,8 +154,12 @@ type Report struct {
 
 	Wallets  []string  `json:"wallets"`
 	Places   []Place   `json:"places"`
-	AlsoSeen []Holding `json:"also_seen"` // other tokens in those wallets, which we do not put a price on
-	AlsoOwed []Holding `json:"also_owed"` // other tokens those wallets have borrowed, with no price either
+	AlsoSeen []Holding `json:"also_seen"` // other tokens in those wallets, counted in no amount above
+	AlsoOwed []Holding `json:"also_owed"` // other tokens those wallets have borrowed, counted in none either
+	// OtherWorth is what the priced ones come to in the vault's own asset, less the borrowed ones. It is left out
+	// when nothing is priced, or something borrowed is not. It is no part of what was seen.
+	OtherWorth *Amount `json:"other_worth,omitempty"`
+	PriceError string  `json:"price_error,omitempty"` // why the prices could not be read
 	// Unlisted are tokens that arrived in those wallets lately and that nothing names, so someone should look.
 	Unlisted []Arrival `json:"unlisted"`
 	Loans    *Loans    `json:"loans,omitempty"`

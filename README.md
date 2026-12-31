@@ -51,8 +51,11 @@ Example Vault, by Example Labs
   so: the reading may then miss something.
 - **Archived** means the rent for storing the vault's contract ran out and the network put it away. Its numbers can
   still be read. Using it takes restoring it first, so nothing has used it since. It does not mean money is lost.
-- **Also seen** is other tokens in those wallets, or put into the pools by them. We show the amount and put no price
-  on it.
+- **Also seen** is other tokens in those wallets, or put into the pools by them. Where
+  [RedStone's price contract](https://stellar.expert/explorer/public/contract/CBMGLKUQZVSAIL5CPDDAWSUY7MAKXISHMOZEVLMBUWBMFGHRJSR4WYRF)
+  has a price no more than a day old, it says what they come to in the vault's asset, and at what price. **Priced ones**
+  adds those up, less any that are borrowed. It is no part of what was seen and changes no other number: it is someone
+  else's figure for what a token is worth.
 - **Also borrowed** is other tokens those wallets owe the pools, shown the same way.
 
 Vaults that lend also show what is still owed to them.
@@ -102,6 +105,8 @@ The vaults come from the [registry](https://github.com/countheld/registry). To u
   own books agree. When the pool has less than the strategy records it owes all of them, that part is cut in the same
   proportion.
 - Money in DeFa's treasury account. Its pools name one, but do not record lent money as kept there.
+- What a token without a published price is worth. Where there is one, it is what the fund or issuer says it is
+  worth, carried by RedStone, not what it would sell for.
 - Tokens in a linked wallet that the registry does not name yet. One that arrived in the days the server still keeps
   events (about a week) is pointed out, so that it can be added. An older one is not.
 - Whether a named wallet belongs to the manager. The vault's contract lets its admin name any address. A contract named

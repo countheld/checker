@@ -193,6 +193,9 @@ func (s *Server) simulate(envelope string) (map[string]any, error) {
 	}
 	key := contract + " " + string(call.FunctionName)
 	for _, arg := range call.Args {
+		if list, ok := arg.GetVec(); ok && list != nil && len(*list) > 0 { // a named choice, such as which asset
+			arg = (*list)[len(*list)-1]
+		}
 		address, err := arg.MustAddress().String()
 		if err != nil {
 			return nil, err
@@ -328,6 +331,9 @@ func raw(n byte) []byte {
 	b[0], b[31] = n, n
 	return b
 }
+
+// Void is the answer that there is nothing.
+func Void() xdr.ScVal { return xdr.ScVal{Type: xdr.ScValTypeScvVoid} }
 
 // Number is a contract's usual whole number, an i128.
 func Number(n int64) xdr.ScVal {

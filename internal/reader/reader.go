@@ -103,6 +103,10 @@ func Read(ctx context.Context, c *chain.Client, v registry.Vault) (report.Report
 			return report.Report{}, err
 		}
 	}
+	// Prices are others' figures and no part of what was seen, so not getting them does not fail the report.
+	if err := value(ctx, c, &r); err != nil {
+		r.PriceError = err.Error()
+	}
 	// This is no amount, only something for someone to look at, so it need not be of the same moment.
 	if r.Unlisted, err = unlisted(ctx, c, v, at.asset, at.wallets, r.Ledger); err != nil {
 		return report.Report{}, err
