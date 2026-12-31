@@ -4,7 +4,7 @@ go 1.25.0
 
 require github.com/stellar/go-stellar-sdk v0.9.0
 
-require github.com/countheld/registry v0.0.0-20261231095753-78c2388c5386
+require github.com/countheld/registry v0.0.0-20261231120120-d7627da72a10
 
 require (
 	github.com/cenkalti/backoff/v4 v4.3.0 // indirect
