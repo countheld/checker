@@ -117,6 +117,7 @@ func count(ctx context.Context, c *chain.Client, at *found, others []report.Toke
 	seen := make([]*big.Int, len(at.wallets)*len(others))
 
 	var vault chain.Running
+	var steady []chain.Read
 	reads := []chain.Read{at.claim, c.Running(&vault, r.Contract)}
 	for i, holder := range at.holders {
 		reads = append(reads, c.Balance(&inContract[i], at.asset, holder))
@@ -124,7 +125,8 @@ func count(ctx context.Context, c *chain.Client, at *found, others []report.Toke
 	for i, wallet := range at.wallets {
 		reads = append(reads, c.Balance(&inWallets[i], at.asset, wallet))
 		for j, token := range others {
-			reads = append(reads, c.Balance(&seen[i*len(others)+j], token.Contract, wallet))
+			// The other tokens a wallet holds seldom move, and there can be many of them.
+			steady = append(steady, c.Balance(&seen[i*len(others)+j], token.Contract, wallet))
 		}
 	}
 	for _, p := range at.places {
@@ -135,7 +137,7 @@ func count(ctx context.Context, c *chain.Client, at *found, others []report.Toke
 	if at.byHand != nil {
 		reads = append(reads, at.byHand.reads...)
 	}
-	ledger, err := c.OneMoment(ctx, reads...)
+	ledger, err := c.OneMoment(ctx, reads, steady)
 	if err != nil {
 		return err
 	}

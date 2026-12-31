@@ -26,8 +26,11 @@ registry (another repository)     which vaults, and how to read each
    contracts it names.
 2. **Describe.** Each token is asked for its name and its decimals.
 3. **First look at Blend.** Each linked wallet is looked up in three pools, to learn which tokens need a rate.
-4. **One moment.** The claim and every amount are read together until they are all true at once: either every answer
+4. **One moment.** The claim and the amounts are read together until they are all true at once: either every answer
    comes from the same ledger, or two full rounds in a row give the same answers. After eight rounds it gives up.
+   A lending pool's rates grow with every ledger, so where there is one only the first way works, and a round has to
+   fit between two ledgers at one request every 250 ms. The other tokens in the wallets are therefore read before and
+   after, not among the rest, and must not have changed.
 5. **History.** If part of the claim can be set by an operator, when that last happened is looked up, no later than the
    ledger of step 4.
 6. **Finish.** `report.Finish` works out what is not shown:

@@ -115,7 +115,7 @@ func TestOneMoment(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			reads, asked := changing(tt.rounds)
-			ledger, err := (&Client{}).OneMoment(t.Context(), reads...)
+			ledger, err := (&Client{}).OneMoment(t.Context(), reads, nil)
 			if err != nil || ledger != tt.ledger || *asked != tt.asked {
 				t.Fatalf("got ledger %d after %d rounds, %v; want %d after %d", ledger, *asked, err, tt.ledger, tt.asked)
 			}
@@ -127,7 +127,7 @@ func TestOneMomentGivesUp(t *testing.T) {
 	n := uint32(0)
 	read := func(context.Context) (Seen, error) { n++; return Seen{Ledger: n, Raw: string(rune('a' + n))}, nil }
 	second := func(context.Context) (Seen, error) { return Seen{Ledger: 1000}, nil }
-	if _, err := (&Client{}).OneMoment(t.Context(), read, second); err == nil || n != maxTries {
+	if _, err := (&Client{}).OneMoment(t.Context(), []Read{read, second}, nil); err == nil || n != maxTries {
 		t.Fatalf("got %v after %d tries", err, n)
 	}
 }
@@ -137,8 +137,61 @@ func TestOneMomentStopsWhenCancelled(t *testing.T) {
 	n := uint32(0)
 	first := func(context.Context) (Seen, error) { cancel(); n++; return Seen{Ledger: 1}, nil }
 	second := func(context.Context) (Seen, error) { return Seen{Ledger: 2}, nil }
-	if _, err := (&Client{pause: time.Hour}).OneMoment(ctx, first, second); !errors.Is(err, context.Canceled) || n != 1 {
+	if _, err := (&Client{pause: time.Hour}).OneMoment(ctx, []Read{first, second}, nil); !errors.Is(err, context.Canceled) || n != 1 {
 		t.Fatalf("got %v after %d tries", err, n)
+	}
+}
+
+// still answers as its list says, one entry each time it is asked.
+func still(answers ...Seen) (Read, *int) {
+	asked := new(int)
+	return func(context.Context) (Seen, error) {
+		s := answers[min(*asked, len(answers)-1)]
+		*asked++
+		return s, nil
+	}, asked
+}
+
+// A number that grows with every ledger never stands still, so the reads that have it must all land in one ledger. What
+// seldom changes is asked around them, and does not add to what has to fit.
+func TestOneMomentAsksWhatSeldomChangesBeforeAndAfter(t *testing.T) {
+	at := func(ledger uint32, raw string) Seen { return Seen{Ledger: ledger, Raw: raw} }
+	for name, tt := range map[string]struct {
+		rounds [][2]Seen
+		steady []Seen
+		ledger uint32
+		asked  int // how often the steady read was asked
+		fail   bool
+	}{
+		"same before and after": {rounds: [][2]Seen{{at(5, "a"), at(5, "b")}}, steady: []Seen{at(4, "s"), at(6, "s")}, ledger: 5, asked: 2},
+		"it moved, so read again": {
+			rounds: [][2]Seen{{at(5, "a"), at(5, "b")}, {at(8, "c"), at(8, "d")}},
+			steady: []Seen{at(4, "s"), at(6, "t"), at(9, "t")}, ledger: 8, asked: 3},
+		// Rounds from before the change must not be matched with what was read after it.
+		"a round from before it moved is forgotten": {
+			rounds: [][2]Seen{{at(5, "a"), at(5, "b")}, {at(7, "a"), at(8, "b")}, {at(9, "a"), at(10, "b")}},
+			steady: []Seen{at(4, "s"), at(6, "t"), at(11, "t")}, ledger: 8, asked: 3},
+		"a server that is behind does not count as after": {
+			rounds: [][2]Seen{{at(5, "a"), at(5, "b")}, {at(8, "c"), at(8, "d")}},
+			steady: []Seen{at(4, "s"), at(3, "s"), at(9, "s")}, ledger: 8, asked: 3},
+	} {
+		t.Run(name, func(t *testing.T) {
+			reads, _ := changing(tt.rounds)
+			steady, asked := still(tt.steady...)
+			ledger, err := (&Client{}).OneMoment(t.Context(), reads, []Read{steady})
+			if err != nil || ledger != tt.ledger || *asked != tt.asked {
+				t.Fatalf("got ledger %d, steady asked %d times, %v; want %d and %d", ledger, *asked, err, tt.ledger, tt.asked)
+			}
+		})
+	}
+}
+
+func TestOneMomentGivesUpWhenWhatSeldomChangesKeepsChanging(t *testing.T) {
+	read := func(context.Context) (Seen, error) { return Seen{Ledger: 5}, nil }
+	n := 0
+	steady := func(context.Context) (Seen, error) { n++; return Seen{Ledger: 5, Raw: string(rune('a' + n))}, nil }
+	if _, err := (&Client{}).OneMoment(t.Context(), []Read{read}, []Read{steady}); err == nil || n != maxTries+1 {
+		t.Fatalf("got %v after %d reads", err, n)
 	}
 }
 

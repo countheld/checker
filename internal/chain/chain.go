@@ -64,8 +64,16 @@ func (c *Client) All(ctx context.Context, reads ...Read) error {
 // a deposit between two reads would look like money that does not add up.
 //
 // Either every answer comes from one ledger, or two full rounds in a row gave the same answers. The second way is for
-// vaults with too many places to look in before the next ledger.
-func (c *Client) OneMoment(ctx context.Context, reads ...Read) (uint32, error) {
+// vaults with too many places to look in before the next ledger. It cannot work when an answer grows with every ledger,
+// as a lending pool's rates do, and then only the first way is left.
+//
+// steady are reads whose answers seldom change. They are asked before and after the others instead of among them, so
+// that less has to fit into one ledger. The same answer before and after is taken to have held at the moment between.
+func (c *Client) OneMoment(ctx context.Context, reads, steady []Read) (uint32, error) {
+	was, err := run(ctx, steady)
+	if err != nil {
+		return 0, err
+	}
 	var before []Seen
 	for try := range maxTries {
 		if try > 0 {
@@ -79,16 +87,40 @@ func (c *Client) OneMoment(ctx context.Context, reads ...Read) (uint32, error) {
 		if err != nil {
 			return 0, err
 		}
-		if first, last := span(now); first == last {
-			return first, nil
-		}
-		if before != nil && slices.EqualFunc(before, now, func(a, b Seen) bool { return a.Raw == b.Raw }) {
-			_, last := span(before)
-			return last, nil
-		}
+		moment, found := together(before, now)
 		before = now
+		if !found {
+			continue
+		}
+		is, err := run(ctx, steady)
+		if err != nil {
+			return 0, err
+		}
+		if held(was, is, moment) {
+			return moment, nil
+		}
+		was, before = is, nil // rounds from before this cannot be matched with what was just read
 	}
 	return 0, fmt.Errorf("the numbers kept changing while we read them, in %d tries", maxTries)
+}
+
+// together says whether the answers of the last round, or of the last two, were all true at one ledger, and which.
+func together(before, now []Seen) (uint32, bool) {
+	if first, last := span(now); first == last {
+		return first, true
+	}
+	if before != nil && slices.EqualFunc(before, now, func(a, b Seen) bool { return a.Raw == b.Raw }) {
+		_, last := span(before)
+		return last, true
+	}
+	return 0, false
+}
+
+// held says whether every answer was the same before the moment as after it.
+func held(was, is []Seen, moment uint32) bool {
+	return slices.EqualFunc(was, is, func(a, b Seen) bool {
+		return a.Raw == b.Raw && a.Ledger <= moment && b.Ledger >= moment
+	})
 }
 
 func run(ctx context.Context, reads []Read) ([]Seen, error) {

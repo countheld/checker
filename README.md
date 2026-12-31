@@ -83,6 +83,7 @@ The vaults come from the [registry](https://github.com/countheld/registry). To u
 ## How it keeps the numbers fair
 
 - All the amounts for a vault were true at the same moment, so a deposit halfway through cannot make them look wrong.
+  The other tokens in a wallet, which seldom move, are read before and after that moment and have to match.
 - If something cannot be read, the vault shows "Could not read" and the reason. It never shows a zero instead.
 - A wallet that is listed twice is counted once.
 - Every vault was [checked a second time](docs/second-check.md) with other software and another server.
