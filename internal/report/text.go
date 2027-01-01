@@ -57,8 +57,52 @@ func (r Report) Write(w io.Writer) error {
 		p.row("  past end date", "%d pools, %s", l.PastEnd, l.PastEndOwed.Short())
 		p.row("  repaid so far", "%s", l.Repaid.Short())
 	}
+	p.powers(r)
 	p.row("Ledger", "%d, %s", r.Ledger, r.Time.Format("2 Jan 2006 15:04 UTC"))
 	return p.err
+}
+
+// canWords are the powers in plain words.
+var canWords = map[string]string{
+	StopWithdrawals:   "Stop withdrawals",
+	SendOut:           "Send money out",
+	SetTotal:          "Set the total",
+	ReplaceCode:       "Replace the code",
+	MoveStrategies:    "Move money",
+	ChooseTotalSetter: "Pick who sets it",
+	ChoosePools:       "Pick the pools",
+}
+
+// powers writes who can do what to the money.
+func (p *printer) powers(r Report) {
+	if r.Stopped {
+		p.line("  Withdrawals are stopped: the vault is paused.")
+	}
+	if len(r.Powers) == 0 {
+		p.row("Who can change it", "not known: the contract runs code whose powers we have not read")
+		return
+	}
+	p.line("  Without asking depositors:")
+	for _, power := range r.Powers {
+		if s := power.By; s == nil {
+			p.row("  "+canWords[power.Can], "nobody")
+		} else {
+			through := ""
+			if s.Through != "" {
+				through = ", through contract " + s.Through
+			}
+			p.row("  "+canWords[power.Can], "%s: %s%s", s.Count(), s.Address, through)
+		}
+		if power.Approved != nil {
+			p.row("    approved now", "%s %s", power.Approved.Short(), r.Asset.Symbol)
+		}
+		if power.Note != "" {
+			p.line("      %s", power.Note)
+		}
+	}
+	if r.PowersCover != "" {
+		p.line("      %s", r.PowersCover)
+	}
 }
 
 // priceOf says what a holding is worth, if a price is published.

@@ -39,7 +39,10 @@ registry (another repository)     which vaults, and how to read each
 7. **New tokens.** The server is asked for every `transfer` and `mint` to a linked wallet that it still keeps. A token
    that nothing names is put in the report as `unlisted`, for someone to look at. It is not an amount and counts for
    nothing.
-8. **Finish.** `report.Finish` works out what is not shown:
+8. **Who can change it.** If the vault runs code whose powers were read, the accounts it names are looked up, and how
+   many signatures each needs. This is no amount, so it need not be of the moment of step 4. What a treasury has
+   approved a vault to pay out is an amount, and is read in step 4.
+9. **Finish.** `report.Finish` works out what is not shown:
    claim - in the contract - in wallets - in other contracts + borrowed, never below zero or above the claim.
 
 ## The kinds of vault
@@ -52,8 +55,8 @@ registry (another repository)     which vaults, and how to read each
 | `defindex` | `fetch_total_managed_funds` | the vault, its strategies, and the Blend pools they lend through |
 
 A new kind is one file in `internal/reader` that returns a `found`, and one line in `finders`. The registry must know
-the name too. A `found` can also carry `places` (other contracts that hold money), `loans` and `byHand` (the part an
-operator can set).
+the name too. A `found` can also carry `places` (other contracts that hold money), `loans`, `byHand` (the part an
+operator can set) and `powers`.
 
 ## What is believed, and why
 
@@ -67,6 +70,9 @@ Anyone can deploy a contract that says anything, so some answers are believed on
   For any other version the date is left out.
 - **A wallet** counts only if the vault's own contract names it and it is an account. A named contract is left out.
 - **A vault's part of a strategy** is the smaller of what the vault says and what the strategy says.
+- **What a function lets someone do** is said only for the versions of code listed in `internal/reader/powers.go`.
+  Before adding one, ask the network to simulate each call and see whose signature it wants, as in
+  [the second check](docs/second-check.md#who-can-change-it).
 - **Archived** means the vault's own contract is paid up to a ledger that has passed. Its numbers can still be read.
 - **A token's symbol** is what it calls itself. One that is empty, very long or not printable fails the read.
 - **An issuer** holds none of its own token, though the token's contract says it holds the largest number there is.

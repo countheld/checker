@@ -22,6 +22,7 @@ func findUpshift(ctx context.Context, c *chain.Client, v registry.Vault) (*found
 		return nil, err
 	}
 	at.wallets = unique(subaccounts, v.Contract)
+	at.powers = upshiftPowers(c, v.Contract)
 	at.byHand, err = upshiftByHand(ctx, c, v.Contract)
 	return at, err
 }

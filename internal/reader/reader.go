@@ -32,6 +32,7 @@ type found struct {
 	reads   []chain.Read // anything else that has to be read at the same moment as the claim
 	loans   func(now time.Time, asset report.Token) (*report.Loans, error)
 	byHand  *byHand // nil when nobody sets a part of the claim
+	powers  *powers
 }
 
 // place is another contract that says, in its own books, what it holds for the vault.
@@ -68,7 +69,7 @@ func Read(ctx context.Context, c *chain.Client, v registry.Vault) (report.Report
 	r := report.Report{
 		ID: v.ID, Name: v.Name, Manager: v.Manager, Contract: v.Contract,
 		Wallets: at.wallets, Places: []report.Place{}, AlsoSeen: []report.Holding{}, AlsoOwed: []report.Holding{},
-		Unlisted: []report.Arrival{},
+		Unlisted: []report.Arrival{}, Powers: []report.Power{},
 	}
 	// The entry may name the vault's own token too. Those balances are already counted.
 	tokens := slices.DeleteFunc(slices.Clone(v.WalletTokens), func(token string) bool { return token == at.asset })
@@ -101,6 +102,12 @@ func Read(ctx context.Context, c *chain.Client, v registry.Vault) (report.Report
 	if at.loans != nil {
 		if r.Loans, err = at.loans(r.Time, r.Asset); err != nil {
 			return report.Report{}, err
+		}
+	}
+	// Who can do what is not an amount, so it need not be of the same moment.
+	if at.powers != nil && at.powers.read[r.Code] {
+		if err := at.powers.list(ctx, &r); err != nil {
+			return report.Report{}, fmt.Errorf("who can do what: %w", err)
 		}
 	}
 	// Prices are others' figures and no part of what was seen, so not getting them does not fail the report.

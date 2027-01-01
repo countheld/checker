@@ -43,6 +43,7 @@ func findDefa(ctx context.Context, c *chain.Client, v registry.Vault) (*found, e
 
 	at := &found{holders: []string{v.Contract}, wallets: []string{}}
 	at.claim = c.Number(&at.claimed, v.Contract, "get_active_tvl")
+	at.powers = defaPowers(c, v.Contract)
 	for _, pool := range pools {
 		asset, _, err := readPool(kept[pool])
 		if err != nil {

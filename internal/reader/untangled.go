@@ -33,5 +33,17 @@ func findUntangled(ctx context.Context, c *chain.Client, v registry.Vault) (*fou
 	}
 	at.wallets = unique([]string{treasury}, v.Contract)
 	at.byHand = untangledByHand(c, v.Contract, func() *big.Int { return at.claimed })
+	// What the treasury has approved is an amount, so it is read at the same moment as the others.
+	from, err := chain.AddressValue(treasury)
+	if err != nil {
+		return nil, err
+	}
+	spender, err := chain.AddressValue(v.Contract)
+	if err != nil {
+		return nil, err
+	}
+	var approved *big.Int
+	at.reads = []chain.Read{c.Number(&approved, at.asset, "allowance", from, spender)}
+	at.powers = untangledPowers(c, v.Contract, func() *big.Int { return approved })
 	return at, nil
 }

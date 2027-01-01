@@ -7,12 +7,13 @@
 ![Status](https://img.shields.io/badge/status-early%2C%20not%20audited-orange)
 [![Licence](https://img.shields.io/badge/licence-MIT-lightgrey)](LICENSE)
 
-**Built for Stellar.** **[See the live page](https://countheld.github.io/site/)** · **Documentation:** [Run it](#run-it) · [What it shows](#what-it-shows) · [Limits](#what-it-cannot-see) · [How it works](ARCHITECTURE.md) · [Second check](docs/second-check.md) · [Roadmap](ROADMAP.md) · [Contribute](CONTRIBUTING.md) · [Security](SECURITY.md)
+**Built for Stellar.** **[See the live page](https://countheld.github.io/site/)** · **Documentation:** [Run it](#run-it) · [What it shows](#what-it-shows) · [Who can change it](#who-can-change-it) · [Limits](#what-it-cannot-see) · [How it works](ARCHITECTURE.md) · [Second check](docs/second-check.md) · [Roadmap](ROADMAP.md) · [Contribute](CONTRIBUTING.md) · [Security](SECURITY.md)
 
 Shows what a Stellar vault says it holds next to what the chain shows.
 
 People put money in a vault and a manager invests it. The vault then shows a total. This program reads that total,
-then goes and looks for the money.
+then goes and looks for the money. It also says [who can stop, move or change it](#who-can-change-it) without asking
+the people who put it in.
 
 ## Who it is for
 
@@ -35,6 +36,10 @@ Example Vault, by Example Labs
     also seen              400,000.00 ABC, no price
   Operator can set         900,000.00
     last set         25 Dec 2026, up 5,000.00
+  Without asking depositors:
+    Stop withdrawals 1 signature, the account's only key: GAAA...
+      Pausing the vault stops deposits and withdrawals.
+    Replace the code 2 signatures, of 3 keys: GBBB...
   Ledger             66200451, 26 Dec 2026 14:01 UTC
 ```
 
@@ -69,6 +74,25 @@ Some totals rest on a number the vault's operator can set, rather than one a con
 
 A public server keeps only a few days of history. When the number was not set in that time, it says **not set since**
 a date. When a vault runs code we have not read, it says the date is not known.
+
+## Who can change it
+
+The Stellar Development Foundation's
+[security standards for DeFi](https://stellar.org/blog/ecosystem/stellar-defi-security-standards-and-best-practices)
+ask that users can see every privileged power over a protocol, and who holds it, without reading its code. For each
+vault the report says, where its code gives the power:
+
+- whether anyone can **stop withdrawals**, and whether they are stopped now;
+- who can **send the money out**;
+- who can **set the total** the vault reports, or choose who sets it;
+- who can **replace the code**, which can change everything else.
+
+Who that is, and how many signatures the account needs, are read from the network each time. What each function does
+was read once, from one version of each kind of contract, and for any other version the report says **not known**. A
+power nobody holds is shown as **nobody**. Where that is the maker's word, the report says so.
+
+A power is not a sign that anyone will use it, or has. One signature may stand for several people behind it, such as a
+custodian, which the network cannot show.
 
 ## Run it
 
@@ -112,6 +136,9 @@ The vaults come from the [registry](https://github.com/countheld/registry). To u
 - Whether a named wallet belongs to the manager. The vault's contract lets its admin name any address. A contract named
   this way is not counted, but an account is, so look at a wallet's history before you rely on it.
 - A wallet that two vaults both name. Each counts it.
+- Who holds an account's keys, or how they are kept. The network shows only how many signatures it asks for.
+- Powers outside the vault's own contract: those of a lending pool, a strategy or a token. The issuer of USDC, for one,
+  can freeze a holder's USDC.
 
 ## Licence
 

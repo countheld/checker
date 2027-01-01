@@ -17,6 +17,7 @@ func TestUntangled(t *testing.T) {
 	say(s, vault+" total_assets", fakerpc.Number(5000))
 	say(s, usdc+" balance "+vault, fakerpc.Number(0))
 	say(s, usdc+" balance "+wallet, fakerpc.Number(4000))
+	say(s, usdc+" allowance "+wallet+" "+vault, fakerpc.Number(0))
 	lendingPools(s, wallet)
 	r, err := check(t, s, "untangled")
 	if err != nil {

@@ -58,6 +58,12 @@ func (f filter) wants(contract string, topics []string) bool {
 	return (len(f.ContractIDs) == 0 || slices.Contains(f.ContractIDs, contract)) && slices.ContainsFunc(f.Topics, fits)
 }
 
+// Keys is who can sign for an account: its own key's weight, what a contract call asks for, and the other keys.
+type Keys struct {
+	Own, Needs byte
+	Others     []int
+}
+
 // Server holds what the fake chain says. Set the fields before the first request.
 type Server struct {
 	URL string
@@ -83,6 +89,8 @@ type Server struct {
 	Oldest uint32
 	// Window is how many ledgers one request for events looks through. Zero means all of them.
 	Window uint32
+	// Accounts are the accounts that exist, with who can sign for them.
+	Accounts map[string]Keys
 	// Since is how many more ledgers have closed by the time events are asked for.
 	Since uint32
 
@@ -95,7 +103,7 @@ const LedgerSeconds = 5
 
 // New starts a server that stops when the test ends.
 func New(t *testing.T) *Server {
-	s := &Server{Calls: map[string]Answer{}, Contracts: map[string]*xdr.ScMap{}, Classic: map[string]bool{}, Code: map[string]xdr.Hash{}, Written: map[string]uint32{}, LiveUntil: map[string]uint32{}, Oldest: 1, Time: 1_800_000_000}
+	s := &Server{Calls: map[string]Answer{}, Contracts: map[string]*xdr.ScMap{}, Classic: map[string]bool{}, Code: map[string]xdr.Hash{}, Written: map[string]uint32{}, LiveUntil: map[string]uint32{}, Accounts: map[string]Keys{}, Oldest: 1, Time: 1_800_000_000}
 	web := httptest.NewServer(http.HandlerFunc(s.serve))
 	t.Cleanup(web.Close)
 	s.URL = web.URL
@@ -274,6 +282,16 @@ func (s *Server) entries(keys []string) (map[string]any, error) {
 		if err := xdr.SafeUnmarshalBase64(encoded, &key); err != nil {
 			return nil, err
 		}
+		if key.Type == xdr.LedgerEntryTypeAccount {
+			entry, err := s.account(key.MustAccount().AccountId)
+			if err != nil {
+				return nil, err
+			}
+			if entry != "" {
+				found = append(found, map[string]any{"key": encoded, "xdr": entry, "lastModifiedLedgerSeq": 1})
+			}
+			continue
+		}
 		id := key.MustContractData().Contract
 		contract, err := id.String()
 		if err != nil {
@@ -319,6 +337,26 @@ func (s *Server) entries(keys []string) (map[string]any, error) {
 	}
 	return map[string]any{"entries": found}, nil
 }
+
+// account is the ledger entry of an account, or nothing when there is none.
+func (s *Server) account(id xdr.AccountId) (string, error) {
+	a, ok := s.Accounts[id.Address()]
+	if !ok {
+		return "", nil
+	}
+	entry := xdr.AccountEntry{AccountId: id, Thresholds: xdr.Thresholds{a.Own, 0, a.Needs, 0}}
+	for i, weight := range a.Others {
+		other := xdr.Uint256{byte(i + 1)}
+		entry.Signers = append(entry.Signers, xdr.Signer{
+			Key:    xdr.SignerKey{Type: xdr.SignerKeyTypeSignerKeyTypeEd25519, Ed25519: &other},
+			Weight: xdr.Uint32(weight),
+		})
+	}
+	return xdr.MarshalBase64(xdr.LedgerEntryData{Type: xdr.LedgerEntryTypeAccount, Account: &entry})
+}
+
+// Bool is yes or no.
+func Bool(b bool) xdr.ScVal { return xdr.ScVal{Type: xdr.ScValTypeScvBool, B: &b} }
 
 // Contract returns the address of a made-up contract.
 func Contract(n byte) string { return strkey.MustEncode(strkey.VersionByteContract, raw(n)) }

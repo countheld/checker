@@ -164,6 +164,14 @@ type Report struct {
 	Unlisted []Arrival `json:"unlisted"`
 	Loans    *Loans    `json:"loans,omitempty"`
 	ByHand   *ByHand   `json:"by_hand,omitempty"`
+
+	// Powers are what can be done to the money without asking depositors, and who can. It is empty when the vault
+	// runs code whose powers we have not read.
+	Powers []Power `json:"powers"`
+	// PowersCover says what Powers leaves out, when the money is partly with other contracts.
+	PowersCover string `json:"powers_cover,omitempty"`
+	// Stopped says the vault is paused now, so withdrawals fail.
+	Stopped bool `json:"withdrawals_stopped"`
 }
 
 // Finish adds up the places and works out what is not shown: the claim, less everything seen in the vault's own asset,

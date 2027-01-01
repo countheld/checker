@@ -118,6 +118,7 @@ func TestOneNumberNotWrittenSince(t *testing.T) {
 	say(s, vault+" total_assets", fakerpc.Number(5000))
 	say(s, usdc+" balance "+vault, fakerpc.Number(0))
 	say(s, usdc+" balance "+wallet, fakerpc.Number(4000))
+	say(s, usdc+" allowance "+wallet+" "+vault, fakerpc.Number(0))
 	lendingPools(s, wallet)
 
 	s.Oldest, s.Written[vault] = 10, 60

@@ -25,6 +25,9 @@ func (s Storage) Has(name string) bool {
 // Number returns the whole number kept under name.
 func (s Storage) Number(name string) (*big.Int, error) { return kept(s, name, Number) }
 
+// Bool returns the yes or no kept under name.
+func (s Storage) Bool(name string) (bool, error) { return kept(s, name, Bool) }
+
 // Address returns the address kept under name.
 func (s Storage) Address(name string) (string, error) { return kept(s, name, Address) }
 

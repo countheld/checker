@@ -29,6 +29,7 @@ func findDefindex(ctx context.Context, c *chain.Client, v registry.Vault) (*foun
 		return nil, err
 	}
 	at := &found{asset: says.asset, holders: []string{v.Contract}, wallets: []string{}}
+	at.powers = defindexPowers(c, v.Contract)
 	at.claim = func(ctx context.Context) (chain.Seen, error) {
 		seen, err := chain.Answer(c, &says, decodeFunds, v.Contract, function)(ctx)
 		at.claimed = says.total

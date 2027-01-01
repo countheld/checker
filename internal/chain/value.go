@@ -37,6 +37,14 @@ func Text(v xdr.ScVal) (string, error) {
 	return "", unexpected(v, "text")
 }
 
+// Bool decodes yes or no.
+func Bool(v xdr.ScVal) (bool, error) {
+	if v.Type != xdr.ScValTypeScvBool || v.B == nil {
+		return false, unexpected(v, "yes or no")
+	}
+	return *v.B, nil
+}
+
 // Address decodes an address.
 func Address(v xdr.ScVal) (string, error) {
 	if v.Type != xdr.ScValTypeScvAddress {
