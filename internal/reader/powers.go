@@ -163,7 +163,7 @@ func untangledPowers(c *chain.Client, vault string, approved func() *big.Int) *p
 		treasury, oracle := by[0], by[1]
 		allowed := r.Asset.Of(approved())
 		r.Powers = []report.Power{
-			{Can: report.StopWithdrawals, By: treasury, Approved: &allowed, Note: "Withdrawals are paid from the treasury wallet, only as far as it has approved."},
+			{Can: report.StopWithdrawals, By: treasury, Approved: &allowed, Note: "Withdrawals are paid from the treasury wallet, only as far as it has approved. It can approve more at any time."},
 			{Can: report.SendOut, By: treasury, Note: "Every deposit goes straight on to the treasury wallet, which can send it elsewhere."},
 			{Can: report.SetTotal, By: oracle, Note: "The total is one number that is typed in."},
 			{Can: report.ChooseTotalSetter, By: treasury},
