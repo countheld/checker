@@ -45,6 +45,32 @@ the same server.
 | Sentora USDC | Operator can set | 0 | Yes |
 | USDyc | Operator can set | 151,546.31 | Yes |
 
+## Who can change it
+
+Added on 1 Jan 2027, around ledger 66309000, in two ways.
+
+**Whose signature.** Each call below was given to a mainnet RPC server to simulate, which runs the deployed code and
+answers with the signature it asks for. Nothing was signed or sent.
+
+| Vault | Call | Signature asked for |
+|---|---|---|
+| earnUSDC, earnXLM | `pause`, `upgrade`, `set_operator` | the admin, `GDYN…UDJ3` |
+| earnUSDC, earnXLM | `update_deployed_assets`, `deposit_to_subaccount` | the operator, `GCDR…76UH` |
+| Sentora USDC | `pause`, `upgrade`, `set_operator` | the admin, `GCE5…ZWFH` |
+| Sentora USDC | `update_deployed_assets`, `deposit_to_subaccount` | the operator, `GABF…YFH2` |
+| Meru Earn USDC | `upgrade` | the manager contract `CBXB…Q3TB` |
+| the manager contract | `upgrade_vault`, `set_vault_manager` | `GAYB…TWPL` |
+| USDyc | `set_total_assets` | `GCMV…5SAQ` |
+| USDyc | `set_oracle` | the treasury, `GAFB…QSGC` |
+| DeFa | `upgrade`, `set_allowed_pool`, `propose_new_admin` | `GDQO…IZJZ` |
+
+Also simulated: a deposit into USDyc moves the USDC to the treasury in the same transaction. A redemption, while the
+treasury had approved nothing, was refused by the USDC contract with "not enough allowance to spend". The code of
+USDyc's contract and of the manager contract imports none of the network's functions that replace code.
+
+**How many signatures.** The checker reads each account from an RPC server. The same nine accounts were read from
+Horizon, and all agree: `GCNT…NDEX` needs 2 of 3, the treasury `GAFB…QSGC` 2 of 4, and the other seven have one key.
+
 ## What was not checked twice
 
 - The balances of DeFa's separate pools, and the sums of what they are still owed.
