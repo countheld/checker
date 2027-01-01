@@ -63,6 +63,9 @@ answers with the signature it asks for. Nothing was signed or sent.
 | USDyc | `set_total_assets` | `GCMV…5SAQ` |
 | USDyc | `set_oracle` | the treasury, `GAFB…QSGC` |
 | DeFa | `upgrade`, `set_allowed_pool`, `propose_new_admin` | `GDQO…IZJZ` |
+| Meru USDC | `upgrade` | the manager contract `CBXB…Q3TB` |
+| Meru USDC | `rebalance`, called by `GAYB…TWPL` | `GAYB…TWPL` |
+| Meru Earn USDC | `rebalance`, called by `GCNT…NDEX` | `GCNT…NDEX` |
 
 Also simulated: a deposit into USDyc moves the USDC to the treasury in the same transaction. A redemption, while the
 treasury had approved nothing, was refused by the USDC contract with "not enough allowance to spend". The code of
