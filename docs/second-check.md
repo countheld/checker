@@ -77,6 +77,13 @@ USDyc's contract and of the manager contract imports none of the network's funct
 **How many signatures.** The checker reads each account from an RPC server. The same nine accounts were read from
 Horizon, and all agree: `GCNT…NDEX` needs 2 of 3, the treasury `GAFB…QSGC` 2 of 4, and the other seven have one key.
 
+**The five vaults added on 2 January 2027** run the same DeFindex code as the Meru vaults, and have an account as
+their manager. For each, `upgrade` and `lock_fees` were simulated, and each asked for the account the report names:
+`GC5Z…LYP` for Beans USDC, Beans EURC and Soroswap Earn USDC (2 of 3 on Horizon), `GAH6…SX7Y` for TroqPay (2 of 2)
+and `GAK5…2YUB` for Vaquita (1 key). The totals the checker read for all five match `fetch_total_managed_funds` asked
+with the Stellar command line tool on another RPC server, to within the interest of a few minutes. Strategy contracts
+of the three kinds these vaults use have no function that replaces their code. Their other keys were not checked.
+
 ## What was not checked twice
 
 - The balances of DeFa's separate pools, and the sums of what they are still owed.
