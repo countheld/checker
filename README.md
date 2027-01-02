@@ -130,6 +130,7 @@ The vaults come from the [registry](https://github.com/countheld/registry). To u
 - Whether the server it asks is telling the truth. Every answer comes from one Stellar RPC server. `-rpc` names
   another, to compare.
 - Money in a kind of contract it does not know yet. That stays under "not shown".
+- A DeFindex vault that takes more than one token. It is reported as not read.
 - Loans and deposits of linked wallets outside three Blend V2 pools (Fixed, Fixed v2.1 and YieldBlox). A wallet that
   borrowed anywhere else looks as if it owes nothing.
 - Who else holds a part of a strategy that several share. A vault gets its own part only, as far as the strategy's
