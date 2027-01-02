@@ -9,7 +9,7 @@
 ![Status](https://img.shields.io/badge/status-early%2C%20not%20audited-orange)
 [![Licence](https://img.shields.io/badge/licence-MIT-lightgrey)](LICENSE)
 
-**Built for Stellar.** **[See the live page](https://countheld.github.io/site/)** · **Documentation:** [Why this exists](#why-this-exists) · [What it is and isn't](#what-it-is-and-what-it-isnt) · [What it shows](#what-it-shows) · [What is covered](#what-is-covered) · [Who can change it](#who-can-change-it) · [Run it](#run-it) · [Limits](#what-it-cannot-see) · [How it works](ARCHITECTURE.md) · [Second check](docs/second-check.md) · [Roadmap](ROADMAP.md) · [Contribute](CONTRIBUTING.md) · [Security](SECURITY.md)
+**Built for Stellar.** **[See the live page](https://countheld.github.io/site/)** · **Documentation:** [Why this exists](#why-this-exists) · [What it is and isn't](#what-it-is-and-what-it-isnt) · [What it shows](#what-it-shows) · [What is covered](#what-is-covered) · [Who can change it](#who-can-change-it) · [Run it](#run-it) · [Limits](#what-it-cannot-see) · [How it works](ARCHITECTURE.md) · [Check the method](docs/method.md) · [Second check](docs/second-check.md) · [Roadmap](ROADMAP.md) · [Contribute](CONTRIBUTING.md) · [Security](SECURITY.md)
 
 **Before you trust a vault's numbers, see what the chain can account for.**
 
@@ -229,6 +229,10 @@ The vaults come from the [registry](https://github.com/countheld/registry). To u
 - Whether a named wallet belongs to the manager. The vault's contract lets its admin name any address. A contract named
   this way is not counted, but an account is, so look at a wallet's history before you rely on it.
 - A wallet that two vaults both name. Each counts it.
+- Debts a linked wallet has in other tokens are listed, not taken off. Money that backs such a loan is still counted
+  as seen.
+- Which place a shortfall is in. The figures are compared as totals, so money found in one place makes up for money
+  not found in another. [How each figure is worked out](docs/method.md), for someone who knows these vaults.
 - Who holds an account's keys, or how they are kept. The network shows only how many signatures it asks for.
 - Powers outside the vault's own contract: those of a lending pool, a strategy or a token. The issuer of USDC, for one,
   can freeze a holder's USDC.
