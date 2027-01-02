@@ -9,7 +9,7 @@
 ![Status](https://img.shields.io/badge/status-early%2C%20not%20audited-orange)
 [![Licence](https://img.shields.io/badge/licence-MIT-lightgrey)](LICENSE)
 
-**Built for Stellar.** **[See the live page](https://countheld.github.io/site/)** · **Documentation:** [Run it](#run-it) · [What it shows](#what-it-shows) · [Who can change it](#who-can-change-it) · [Limits](#what-it-cannot-see) · [How it works](ARCHITECTURE.md) · [Second check](docs/second-check.md) · [Roadmap](ROADMAP.md) · [Contribute](CONTRIBUTING.md) · [Security](SECURITY.md)
+**Built for Stellar.** **[See the live page](https://countheld.github.io/site/)** · **Documentation:** [Why it exists](PRD.md) · [Run it](#run-it) · [What it shows](#what-it-shows) · [Who can change it](#who-can-change-it) · [Limits](#what-it-cannot-see) · [How it works](ARCHITECTURE.md) · [Second check](docs/second-check.md) · [Roadmap](ROADMAP.md) · [Contribute](CONTRIBUTING.md) · [Security](SECURITY.md)
 
 Shows what a Stellar vault says it holds next to what the chain shows.
 
@@ -81,8 +81,9 @@ a date. When a vault runs code we have not read, it says the date is not known.
 
 The Stellar Development Foundation's
 [security standards for DeFi](https://stellar.org/blog/ecosystem/stellar-defi-security-standards-and-best-practices)
-ask that users can see every privileged power over a protocol, and who holds it, without reading its code. For each
-vault the report says, where its code gives the power:
+ask that users can see the privileged powers over a protocol, and who holds them, without reading its code. Countheld
+does this for the powers that bear on a depositor's money, not for every role a contract has. For each vault the report
+says, where its code gives the power:
 
 - whether anyone can **stop withdrawals**, and whether they are stopped now;
 - who can **send the money out**;
