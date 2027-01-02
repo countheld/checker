@@ -138,9 +138,16 @@ There are four readers, one for each kind of vault. This is not every vault on S
 | Untangled | USDyc | the vault and its treasury wallet | what the treasury has invested elsewhere |
 | DeFa | DeFa invoice pools | the counting contract and its pools | money lent out to borrowers |
 
-Seeing money is not all the same strength of evidence. A balance is what the token's contract says an address holds.
-Money in a lending pool is what the pool's books say it owes. Where several vaults share a strategy, a vault's part of
-it rests on the strategy's own books as well as the vault's.
+### How strong each figure is
+
+Seeing money is not all the same strength of evidence:
+
+| Figure | Read from | What you are trusting |
+|---|---|---|
+| The claimed total | the vault's own contract | the vault. Where a person can type in part of it, the report says how much |
+| In the contract, in linked wallets | the token's balance for that address | the token's contract |
+| In other contracts: a wallet's deposit in a lending pool | the pool's record of what it owes | the pool's books. Only a pool running Blend V2's code is believed |
+| In other contracts: a DeFindex vault's part of a strategy | the pool's record, and what the vault and the strategy record about each other | the books of the pool, the strategy and the vault. Where the last two differ, the smaller figure counts |
 
 ## Who can change it
 
