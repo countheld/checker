@@ -33,3 +33,4 @@
 - [x] 1.29 Who can change a vault's fee, what it is now and how high it can go (2 Jan 2027)
 - [x] 1.30 Saying what a DeFindex vault's rows leave out, and when a strategy can put money into Upshift (2 Jan 2027)
 - [x] 1.31 Reading five more DeFindex vaults: Beans USDC and EURC, Soroswap Earn, Vaquita and TroqPay (2 Jan 2027)
+- [x] 1.32 Marking the answers that rest on what a maker published, and stating that pool money is lent on (2 Jan 2027)

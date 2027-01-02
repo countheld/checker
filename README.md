@@ -132,6 +132,9 @@ The vaults come from the [registry](https://github.com/countheld/registry). To u
   another, to compare.
 - Money in a kind of contract it does not know yet. That stays under "not shown".
 - A DeFindex vault that takes more than one token. It is reported as not read.
+- Whether money seen in a lending pool can be taken out today. A pool lends it on to borrowers, so what is read is the
+  pool's record of what it owes, and it can be paid out only while enough is not borrowed.
+- The XLM an account must keep for itself. For XLM vaults, a wallet's balance includes that small reserve.
 - Loans and deposits of linked wallets outside three Blend V2 pools (Fixed, Fixed v2.1 and YieldBlox). A wallet that
   borrowed anywhere else looks as if it owes nothing.
 - Who else holds a part of a strategy that several share. A vault gets its own part only, as far as the strategy's

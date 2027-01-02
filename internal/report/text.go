@@ -86,7 +86,11 @@ func (p *printer) powers(r Report) {
 	p.line("  Without asking depositors:")
 	for _, power := range r.Powers {
 		if s := power.By; s == nil {
-			p.row("  "+canWords[power.Can], "nobody")
+			nobody := "nobody"
+			if power.Source != "" {
+				nobody += ", going by what is published, not read from the chain"
+			}
+			p.row("  "+canWords[power.Can], "%s", nobody)
 		} else {
 			through := ""
 			if s.Through != "" {

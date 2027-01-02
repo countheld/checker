@@ -222,3 +222,29 @@ func TestTheTextSaysWhenTheContractIsArchived(t *testing.T) {
 		}
 	}
 }
+
+// "Nobody" from a maker's own statement is weaker than "nobody" read from the contract, and has to read that way.
+func TestNobodyThatIsOnlyPublishedSaysSo(t *testing.T) {
+	usdc := Token{Symbol: "USDC", Decimals: 7}
+	zero := usdc.Of(new(big.Int))
+	r := Report{Asset: usdc, Claimed: zero, InContract: zero, InWallets: zero, InOthers: zero, Borrowed: zero, NotShown: zero,
+		Powers: []Power{{Can: SendOut, Source: "https://example.com/roles"}, {Can: ChangeFee}}}
+	var out strings.Builder
+	if err := r.Write(&out); err != nil {
+		t.Fatal(err)
+	}
+	lines := map[string]string{}
+	for line := range strings.Lines(out.String()) {
+		for _, name := range []string{"Send money out", "Change the fee"} {
+			if strings.Contains(line, name) {
+				lines[name] = line
+			}
+		}
+	}
+	if !strings.Contains(lines["Send money out"], "going by what is published") {
+		t.Errorf("a published answer reads as one from the chain: %q", lines["Send money out"])
+	}
+	if got := lines["Change the fee"]; !strings.Contains(got, "nobody") || strings.Contains(got, "published") {
+		t.Errorf("an answer read from the contract is put in doubt: %q", got)
+	}
+}
