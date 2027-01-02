@@ -84,8 +84,27 @@ and `GAK5…2YUB` for Vaquita (1 key). The totals the checker read for all five 
 with the Stellar command line tool on another RPC server, to within the interest of a few minutes. Strategy contracts
 of the three kinds these vaults use have no function that replaces their code. Their other keys were not checked.
 
+## All twelve vaults again, with separate sums
+
+Added on 2 Jan 2027. A short script, written for this and sharing no code with the checker, read each vault with the
+Stellar command line tool from `rpc.lightsail.network` and did the sums itself, including what is owed from Blend
+pools. The checker read the same vaults from `mainnet.sorobanrpc.com` minutes apart. The script follows the same
+method as the checker, so this checks the reading and the sums, not whether the method is the right one.
+
+| Figures | Vaults | Result |
+|---|---|---|
+| Claimed, in the contract, in wallets, in other contracts, borrowed, not shown | earnUSDC, earnXLM, Sentora USDC, USDyc, DeFa | the same to the last unit |
+| The same six | the seven DeFindex vaults | within six parts in ten million |
+
+The DeFindex vaults earn interest with every ledger, so readings minutes apart differ by a little.
+
+**Can a DeFindex vault swap its money away?** The code lets its rebalance manager swap tokens, but only between tokens
+the vault takes. On Meru Earn, Meru USDC, Beans USDC and Vaquita, a swap of USDC into XLM was simulated and refused as
+an unsupported asset (error 116), and a swap of USDC into itself was refused by the exchange's router (error 200).
+Nothing was signed or sent.
+
 ## What was not checked twice
 
-- The balances of DeFa's separate pools, and the sums of what they are still owed.
+- The sums of what DeFa's pools are still owed.
 - The sw-deJTRSY and earnUSDC tokens seen in linked wallets.
 - Whether the Stellar network's own data is right. Both sources read the same network.
