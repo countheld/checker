@@ -35,3 +35,4 @@
 - [x] 1.31 Reading five more DeFindex vaults: Beans USDC and EURC, Soroswap Earn, Vaquita and TroqPay (2 Jan 2027)
 - [x] 1.32 Marking the answers that rest on what a maker published, and stating that pool money is lent on (2 Jan 2027)
 - [x] 1.33 Testing that a server's broken answer never changes a figure (2 Jan 2027)
+- [x] 1.34 Saying in the README why this exists, what it offers, what it is not and what it covers (2 Jan 2027)
