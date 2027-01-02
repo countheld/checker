@@ -39,3 +39,4 @@
 - [x] 1.35 A table in the README of what each figure is read from and what it takes on trust (2 Jan 2027)
 - [x] 1.36 Refusing a reading from a server that has fallen behind the network (2 Jan 2027)
 - [x] 1.37 Naming what a vault says is with a strategy that cannot be checked, apart from what was looked for (2 Jan 2027)
+- [x] 1.38 A script anyone can run that reads every vault again without the checker's code and compares (2 Jan 2027)

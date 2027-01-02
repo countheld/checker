@@ -200,7 +200,8 @@ The vaults come from the [registry](https://github.com/countheld/registry). To u
 - A server that has fallen behind the network still answers, with figures that were true once. A reading from a ledger
   that closed more than 10 minutes ago is not shown; the vault is "Could not read", with that reason.
 - A wallet that is listed twice is counted once.
-- Every listed vault has been [read a second time](docs/second-check.md) with other software and another server.
+- Every listed vault has been [read a second time](docs/second-check.md) with other software and another server, by a
+  [script you can run yourself](scripts/second-check.py).
 - Amounts are cut to two decimals and never rounded up. `-json` keeps every digit.
 
 ## What it cannot see

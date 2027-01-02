@@ -86,17 +86,41 @@ of the three kinds these vaults use have no function that replaces their code. T
 
 ## All twelve vaults again, with separate sums
 
-Added on 2 Jan 2027. A short script, written for this and sharing no code with the checker, read each vault with the
-Stellar command line tool from `rpc.lightsail.network` and did the sums itself, including what is owed from Blend
-pools. The checker read the same vaults from `mainnet.sorobanrpc.com` minutes apart. The script follows the same
-method as the checker, so this checks the reading and the sums, not whether the method is the right one.
+Added on 2 Jan 2027, ledgers 66318091 to 66318260. [`scripts/second-check.py`](../scripts/second-check.py) shares no
+code with the checker: it reads each vault with the Stellar command line tool from `rpc.lightsail.network`, does the
+sums itself, and compares them with the checker's, read from `mainnet.sorobanrpc.com` a minute or two before. It
+follows the same method as the checker, so this checks the reading and the sums, not whether the method is the right
+one.
 
-| Figures | Vaults | Result |
-|---|---|---|
-| Claimed, in the contract, in wallets, in other contracts, borrowed, not shown | earnUSDC, earnXLM, Sentora USDC, USDyc, DeFa | the same to the last unit |
-| The same six | the seven DeFindex vaults | within six parts in ten million |
+| Vault | Claimed, by the checker | Not shown, by the checker | The second reading |
+|---|---|---|---|
+| earnUSDC | 38,111,289.2252610 USDC | 33,964,375.7706474 | the same to the last unit |
+| earnXLM | 40,159,483.4456883 XLM | 23,999,058.7373157 | the same to the last unit |
+| Sentora USDC | 99,509,796.5989697 USDC | 0 | the same to the last unit |
+| USDyc | 151,546.3138456 USDC | 41,593.7083631 | the same to the last unit |
+| DeFa invoice pools | 4,014,959.8600000 USDC | 4,014,959.8600000 | the same to the last unit |
+| Beans USDC | 95,420.0492109 USDC | 0 | the same to the last unit |
+| Beans EURC | 11,137.1702466 EURC | 0 | interest apart |
+| Meru Earn USDC | 14,704,127.8430775 USDC | 170.5299064 | interest apart |
+| Meru USDC | 2,895,260.2062390 USDC | 0 | interest apart |
+| Soroswap Earn USDC | 37,888.2730304 USDC | 378.5855267 | interest apart |
+| TroqPay Everyday | 9,305.9813613 USDC | 0 | interest apart |
+| Vaquita USDC | 23,450.8829271 USDC | 0 | interest apart |
 
-The DeFindex vaults earn interest with every ledger, so readings minutes apart differ by a little.
+Compared for each: claimed, in the contract, in wallets, in other contracts, borrowed and not shown; also what the
+operator can set, and what DeFa's pools are still owed. "Interest apart" means the DeFindex vault had earned between
+the two readings: no figure differed by more than five parts in a hundred million.
+
+To run it yourself, with Python 3 and the [`stellar` command line tool](https://developers.stellar.org/docs/tools/cli):
+
+```
+go run . -json -out vaults.json sentora-usdc
+python3 scripts/second-check.py --registry ../registry --checker vaults.json sentora-usdc
+```
+
+`--registry` is a copy of the [registry](https://github.com/countheld/registry). The script exits 1 when a figure
+differs by more than interest would explain, or a vault cannot be read. A deposit or withdrawal between the two
+readings shows as a difference too: run both again.
 
 **Can a DeFindex vault swap its money away?** The code lets its rebalance manager swap tokens, but only between tokens
 the vault takes. On Meru Earn, Meru USDC, Beans USDC and Vaquita, a swap of USDC into XLM was simulated and refused as
@@ -105,6 +129,8 @@ Nothing was signed or sent.
 
 ## What was not checked twice
 
-- The sums of what DeFa's pools are still owed.
-- The sw-deJTRSY and earnUSDC tokens seen in linked wallets.
+- The sw-deJTRSY and earnUSDC tokens seen in linked wallets, and the other tokens in them generally: the second
+  reading compares only the vault's own token.
+- Who can change a vault, and when the operator last set its figure. The sections above say how those were checked.
 - Whether the Stellar network's own data is right. Both sources read the same network.
+- Whether somebody else agrees. Both readings were written by the same people: nobody outside has checked them.
