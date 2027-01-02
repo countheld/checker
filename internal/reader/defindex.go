@@ -3,7 +3,9 @@ package reader
 import (
 	"context"
 	"fmt"
+	"maps"
 	"math/big"
+	"slices"
 
 	"github.com/stellar/go-stellar-sdk/xdr"
 
@@ -29,7 +31,7 @@ func findDefindex(ctx context.Context, c *chain.Client, v registry.Vault) (*foun
 		return nil, err
 	}
 	at := &found{asset: says.asset, holders: []string{v.Contract}, wallets: []string{}}
-	at.powers = defindexPowers(c, v.Contract)
+	at.powers = defindexPowers(c, v.Contract, slices.Sorted(maps.Keys(says.in)))
 	at.claim = func(ctx context.Context) (chain.Seen, error) {
 		seen, err := chain.Answer(c, &says, decodeFunds, v.Contract, function)(ctx)
 		at.claimed = says.total

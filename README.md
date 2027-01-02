@@ -95,6 +95,10 @@ power nobody holds is shown as **nobody**. Where that is the maker's word, the r
 A power is not a sign that anyone will use it, or has. One signature may stand for several people behind it, such as a
 custodian, which the network cannot show.
 
+A DeFindex vault's money is with strategy contracts of their own. The rows are about the vault, and a line under them
+says that the strategies' keys are not shown. Where a strategy's settings name Upshift, it also says that money put
+there is under that Upshift vault's admin and operator.
+
 ## Run it
 
 You need [Go](https://go.dev/dl/). It is free to run, and it needs no account, no wallet and no keys.

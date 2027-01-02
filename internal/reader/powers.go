@@ -92,7 +92,7 @@ const (
 	sharedManager = "c43732190e507b9a0c6a7a8ee644cfe159103fb2029b2d42b9457f85e580b3e9"
 )
 
-func defindexPowers(c *chain.Client, vault string) *powers {
+func defindexPowers(c *chain.Client, vault string, strategies []string) *powers {
 	return &powers{read: defindexRead, list: func(ctx context.Context, r *report.Report) error {
 		by, kept, err := holders(ctx, c, vault, "Manager", "RebalanceManager")
 		if err != nil {
@@ -108,6 +108,9 @@ func defindexPowers(c *chain.Client, vault string) *powers {
 		fees, err := defindexFee(ctx, c, kept, manager, limits)
 		if err != nil {
 			return fmt.Errorf("who can change the fee: %w", err)
+		}
+		if r.PowersCover, err = defindexCover(ctx, c, strategies); err != nil {
+			return fmt.Errorf("where the strategies put money: %w", err)
 		}
 		upgradable, err := kept.Bool("Upgradable")
 		if err != nil {
@@ -158,6 +161,42 @@ func defindexFee(ctx context.Context, c *chain.Client, kept chain.Storage, manag
 		{Can: report.ChangeFee, By: manager, Note: share + "the manager contract holds it between " + percent(low) + " and " + percent(high) + ", limits this account can change."},
 		{Can: report.ChangeFee, By: keepers[0], Note: "The manager contract's fee keeper, within the same limits."},
 	}, nil
+}
+
+// defindexCover says what a DeFindex vault's rows leave out. They are read from the vault, and its strategies are
+// contracts of their own. A strategy whose settings name Upshift can move money under an Upshift vault's powers.
+func defindexCover(ctx context.Context, c *chain.Client, strategies []string) (string, error) {
+	if len(strategies) == 0 {
+		return "", nil
+	}
+	var kept map[string]chain.Storage
+	if err := c.All(ctx, c.Storage(&kept, strategies...)); err != nil {
+		return "", err
+	}
+	cover := "These rows are about the vault contract. Money that is not in it is with strategy contracts, which have keys of their own that are not shown."
+	for _, strategy := range strategies {
+		if venue(kept[strategy]) == "Upshift" {
+			return cover + " Some of them can put money into Upshift vaults. Money there is also under that vault's admin and operator, who can pause it, send it on and set part of its total.", nil
+		}
+	}
+	return cover, nil
+}
+
+// venue is where a strategy's settings say it puts money, or nothing for a strategy that does not say.
+func venue(kept chain.Storage) string {
+	config, err := kept.Fields("Config")
+	if err != nil {
+		return ""
+	}
+	named, err := config.List("venue")
+	if err != nil || len(named) == 0 {
+		return ""
+	}
+	name, err := chain.Text(named[0])
+	if err != nil {
+		return ""
+	}
+	return name
 }
 
 // percent writes hundredths of a percent as a percentage, such as 150 as 1.5%.

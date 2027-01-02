@@ -101,7 +101,7 @@ func TestDefindexPowers(t *testing.T) {
 	s.Code[managing] = hash(t, sharedManager)
 	say(s, managing+" get_vault_config "+vault, fakerpc.Map(fakerpc.Symbol("admin"), fakerpc.Address(admin),
 		fakerpc.Symbol("max_fee_bps"), fakerpc.U32(8000), fakerpc.Symbol("min_fee_bps"), fakerpc.U32(0)))
-	powersOf := func(c *chain.Client) *powers { return defindexPowers(c, vault) }
+	powersOf := func(c *chain.Client) *powers { return defindexPowers(c, vault, nil) }
 
 	r, err := ask(t, s, powersOf)
 	if err != nil {
@@ -130,6 +130,29 @@ func TestDefindexPowers(t *testing.T) {
 		"change_fee contract 0/0", "replace_code contract 0/0", "move_between_strategies operator 2/3")
 	if !strings.Contains(r.Powers[3].Note, "up to 90%") {
 		t.Errorf("with a manager we have not read: %q", r.Powers[3].Note)
+	}
+}
+
+func TestDefindexSaysWhatItsRowsLeaveOut(t *testing.T) {
+	s := twoAccounts(t)
+	lends, moves := fakerpc.Contract(40), fakerpc.Contract(41)
+	s.Contracts[vault] = kept("Manager", fakerpc.Address(admin), "RebalanceManager", fakerpc.Address(operator), "Upgradable", fakerpc.Bool(true), "VaultFee", fakerpc.U32(150))
+	s.Contracts[lends] = kept("Config", fakerpc.Map(fakerpc.Symbol("pool"), fakerpc.Address(fakerpc.Contract(42))))
+	s.Contracts[moves] = kept("Config", fakerpc.Map(fakerpc.Symbol("venue"), fakerpc.List(fakerpc.Symbol("Upshift"))))
+	cover := func(strategies ...string) string {
+		r, err := ask(t, s, func(c *chain.Client) *powers { return defindexPowers(c, vault, strategies) })
+		if err != nil {
+			t.Fatal(err)
+		}
+		return r.PowersCover
+	}
+
+	if got := cover(lends); !strings.Contains(got, "keys of their own") || strings.Contains(got, "Upshift") {
+		t.Errorf("a vault whose strategy only lends: %q", got)
+	}
+	// One strategy that can reach Upshift is enough, wherever it is in the list and however little is in it.
+	if got := cover(lends, moves); !strings.Contains(got, "Upshift vaults") {
+		t.Errorf("a vault with a strategy that can use Upshift: %q", got)
 	}
 }
 

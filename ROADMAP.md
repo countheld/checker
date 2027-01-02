@@ -31,3 +31,4 @@
 - [x] 1.27 Valuing other tokens where a price is published on Stellar (31 Dec 2026)
 - [x] 1.28 Who can stop withdrawals, send money out, set the total or replace the code, and with how many signatures (1 Jan 2027)
 - [x] 1.29 Who can change a vault's fee, what it is now and how high it can go (2 Jan 2027)
+- [x] 1.30 Saying what a DeFindex vault's rows leave out, and when a strategy can put money into Upshift (2 Jan 2027)
