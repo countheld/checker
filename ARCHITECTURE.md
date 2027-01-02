@@ -44,6 +44,8 @@ registry (another repository)     which vaults, and how to read each
    approved a vault to pay out is an amount, and is read in step 4.
 9. **Finish.** `report.Finish` works out what is not shown:
    claim - in the contract - in wallets - in other contracts + borrowed, never below zero or above the claim.
+10. **Is it current?** The command refuses a report whose ledger closed more than 10 minutes ago: a server that has
+    fallen behind answers all the same.
 
 ## The kinds of vault
 

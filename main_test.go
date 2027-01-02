@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/countheld/registry"
 
@@ -45,6 +46,30 @@ func TestWritingToAFile(t *testing.T) {
 	}
 }
 
+// atTheTip is a clock that agrees with the fake chain.
+func atTheTip() time.Time { return time.Unix(1_800_000_000, 0) }
+
+// A server that stopped following the network still answers, with figures that were true once. They must not pass for
+// a reading of the vault as it is.
+func TestAServerThatIsBehindIsNotBelieved(t *testing.T) {
+	url, vaults := twoVaults(t)
+	for _, tt := range []struct {
+		late time.Duration
+		read bool
+	}{{maxBehind, true}, {maxBehind + time.Second, false}, {3 * time.Hour, false}, {-time.Hour, true}} {
+		var out bytes.Buffer
+		// The fake chain's latest ledger, 100, closed at 1,800,000,000.
+		now := func() time.Time { return atTheTip().Add(tt.late) }
+		err := run(&out, url, 0, now, vaults[1:], false)
+		if read := err == nil && strings.Contains(out.String(), "Claimed"); read != tt.read {
+			t.Errorf("%s after the server's newest ledger: %v\n%s", tt.late, err, out.String())
+		}
+		if !tt.read && !strings.Contains(out.String(), "the server is behind") {
+			t.Errorf("does not say why:\n%s", out.String())
+		}
+	}
+}
+
 // twoVaults is a chain with one vault that can be read and one that cannot.
 func twoVaults(t *testing.T) (url string, vaults []registry.Vault) {
 	s := fakerpc.New(t)
@@ -69,7 +94,7 @@ func twoVaults(t *testing.T) (url string, vaults []registry.Vault) {
 func TestOneUnreadableVaultDoesNotHideTheOthers(t *testing.T) {
 	url, vaults := twoVaults(t)
 	var out bytes.Buffer
-	err := run(&out, url, 0, vaults, false)
+	err := run(&out, url, 0, atTheTip, vaults, false)
 	if err == nil || !strings.Contains(err.Error(), "1 of 2") {
 		t.Errorf("got %v", err)
 	}
@@ -77,7 +102,7 @@ func TestOneUnreadableVaultDoesNotHideTheOthers(t *testing.T) {
 	if !ok || !strings.Contains(bad, "Could not read") || strings.Contains(bad, "Claimed") || !strings.Contains(good, "5.00 USDC") {
 		t.Errorf("got:\n%s", out.String())
 	}
-	if err := run(&out, url, 0, vaults[1:], false); err != nil {
+	if err := run(&out, url, 0, atTheTip, vaults[1:], false); err != nil {
 		t.Errorf("only the good vault: %v", err)
 	}
 }
@@ -85,7 +110,7 @@ func TestOneUnreadableVaultDoesNotHideTheOthers(t *testing.T) {
 func TestJSON(t *testing.T) {
 	url, vaults := twoVaults(t)
 	var out bytes.Buffer
-	if err := run(&out, url, 0, vaults, true); err == nil {
+	if err := run(&out, url, 0, atTheTip, vaults, true); err == nil {
 		t.Error("no error for the vault that cannot be read")
 	}
 	var got []struct {

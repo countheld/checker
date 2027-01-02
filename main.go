@@ -24,6 +24,8 @@ const (
 	publicRPC    = "https://mainnet.sorobanrpc.com"
 	timePerVault = 2 * time.Minute
 	askEvery     = 250 * time.Millisecond // the public server turns away faster callers
+	// maxBehind is how old the ledger of a reading may be. Reading a vault takes far less.
+	maxBehind = 10 * time.Minute
 )
 
 func main() {
@@ -40,7 +42,7 @@ func main() {
 		vaults, err = pick(vaults, flag.Args())
 	}
 	if err == nil {
-		err = to(*out, func(w io.Writer) error { return run(w, *rpc, askEvery, vaults, *asJSON) })
+		err = to(*out, func(w io.Writer) error { return run(w, *rpc, askEvery, time.Now, vaults, *asJSON) })
 	}
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "checker:", err)
@@ -88,9 +90,19 @@ type result struct {
 	Error  string         `json:"error,omitempty"`
 }
 
+// current refuses a reading from a ledger that is not recent. A server that has fallen behind answers all the same, with
+// figures that were true once.
+func current(read, now time.Time) error {
+	if behind := now.Sub(read); behind > maxBehind {
+		return fmt.Errorf("the server is behind: it answered from a ledger that closed %s ago. Ask another with -rpc, "+
+			"or check this computer's clock", behind.Round(time.Second))
+	}
+	return nil
+}
+
 // run checks the vaults and prints what it found. A vault that cannot be read does not stop the others, but it does
 // make run return an error at the end.
-func run(w io.Writer, rpc string, gap time.Duration, vaults []registry.Vault, asJSON bool) error {
+func run(w io.Writer, rpc string, gap time.Duration, now func() time.Time, vaults []registry.Vault, asJSON bool) error {
 	c := chain.New(rpc, gap)
 	defer c.Close()
 	results := []result{}
@@ -99,6 +111,9 @@ func run(w io.Writer, rpc string, gap time.Duration, vaults []registry.Vault, as
 		ctx, cancel := context.WithTimeout(context.Background(), timePerVault)
 		r, err := reader.Read(ctx, c, v)
 		cancel()
+		if err == nil {
+			err = current(r.Time, now())
+		}
 		if err != nil {
 			unread++
 			results = append(results, result{ID: v.ID, Error: err.Error()})

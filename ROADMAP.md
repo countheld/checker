@@ -37,3 +37,4 @@
 - [x] 1.33 Testing that a server's broken answer never changes a figure (2 Jan 2027)
 - [x] 1.34 Saying in the README why this exists, what it offers, what it is not and what it covers (2 Jan 2027)
 - [x] 1.35 A table in the README of what each figure is read from and what it takes on trust (2 Jan 2027)
+- [x] 1.36 Refusing a reading from a server that has fallen behind the network (2 Jan 2027)

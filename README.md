@@ -197,6 +197,8 @@ The vaults come from the [registry](https://github.com/countheld/registry). To u
   What a wallet holds in other tokens and in lending pools, which seldom moves, is read before and after that moment
   and has to match.
 - If something cannot be read, the vault shows "Could not read" and the reason. It never shows a zero instead.
+- A server that has fallen behind the network still answers, with figures that were true once. A reading from a ledger
+  that closed more than 10 minutes ago is not shown; the vault is "Could not read", with that reason.
 - A wallet that is listed twice is counted once.
 - Every listed vault has been [read a second time](docs/second-check.md) with other software and another server.
 - Amounts are cut to two decimals and never rounded up. `-json` keeps every digit.
