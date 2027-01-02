@@ -208,7 +208,9 @@ The vaults come from the [registry](https://github.com/countheld/registry). To u
 - Money on other chains, in banks, or in contracts that the vault's own contract does not name.
 - Whether the server it asks is telling the truth. Every answer comes from one Stellar RPC server. `-rpc` names
   another, to compare.
-- Money in a kind of contract it does not know yet. That stays under "not shown".
+- Money in a kind of contract it does not know yet. That stays under "not shown". Where a DeFindex vault says which
+  strategy holds it, the report names the strategy and the amount as not checked (`not_followed` in the JSON), so that
+  it can be told from money that was looked for and not seen.
 - A DeFindex vault that takes more than one token. It is reported as not read.
 - Whether money seen in a lending pool can be taken out today. A pool lends it on to borrowers, so what is read is the
   pool's record of what it owes, and it can be paid out only while enough is not borrowed.

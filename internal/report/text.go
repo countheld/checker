@@ -26,6 +26,9 @@ func (r Report) Write(w io.Writer) error {
 		p.row("Borrowed", "%18s by linked wallets, taken off", r.Borrowed.Short())
 	}
 	p.row("Not shown", "%18s%s", r.NotShown.Short(), r.bound())
+	for _, n := range r.NotFollowed {
+		p.row("  not checked", "%18s the vault says is with %s, whose books we cannot read", n.Amount.Short(), n.Contract)
+	}
 	for _, h := range r.AlsoSeen {
 		p.row("  also seen", "%18s %s, %s", h.Amount.Short(), h.Token.Symbol, r.priceOf(h))
 	}

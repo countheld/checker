@@ -2,6 +2,7 @@ package reader
 
 import (
 	"encoding/hex"
+	"math/big"
 	"strings"
 	"testing"
 
@@ -83,16 +84,17 @@ func TestDefindex(t *testing.T) {
 	for name, tt := range map[string]struct {
 		change             func(*fakerpc.Server)
 		inOthers, notShown string
+		notFollowed        string // of the not shown, what was never looked for
 	}{
-		"lent through a real pool":                      {func(*fakerpc.Server) {}, "50", "40"},
-		"the pool holds more, for other vaults too":     {func(s *fakerpc.Server) { reserve(s, 3_000_000_000_000) }, "50", "40"},
-		"the pool holds less than the vault says":       {func(s *fakerpc.Server) { reserve(s, 500_000_000_000) }, "25", "65"},
-		"the pool has half the units the strategy owes": {func(s *fakerpc.Server) { s.Contracts[strategy1] = keeps(10000) }, "25", "65"},
+		"lent through a real pool":                      {func(*fakerpc.Server) {}, "50", "40", "40"},
+		"the pool holds more, for other vaults too":     {func(s *fakerpc.Server) { reserve(s, 3_000_000_000_000) }, "50", "40", "40"},
+		"the pool holds less than the vault says":       {func(s *fakerpc.Server) { reserve(s, 500_000_000_000) }, "25", "65", "40"},
+		"the pool has half the units the strategy owes": {func(s *fakerpc.Server) { s.Contracts[strategy1] = keeps(10000) }, "25", "65", "40"},
 		"and each unit is worth more": {func(s *fakerpc.Server) {
 			s.Contracts[strategy1] = keeps(10000)
 			reserve(s, 3_000_000_000_000)
-		}, "25", "65"},
-		"the pool has units to spare": {func(s *fakerpc.Server) { s.Contracts[strategy1] = keeps(4000) }, "50", "40"},
+		}, "25", "65", "40"},
+		"the pool has units to spare": {func(s *fakerpc.Server) { s.Contracts[strategy1] = keeps(4000) }, "50", "40", "40"},
 		"what the strategy owes is read with the rest": {func(s *fakerpc.Server) {
 			// The record changes after the first look, which takes three requests.
 			s.Ledger = func(request int) uint32 {
@@ -101,20 +103,20 @@ func TestDefindex(t *testing.T) {
 				}
 				return 100
 			}
-		}, "25", "65"},
+		}, "25", "65", "40"},
 		// A vault's word for its part is not enough: it could claim what a shared strategy holds for someone else.
-		"the strategy has less for the vault than the vault says": {func(s *fakerpc.Server) { strategyHolds(s, 2000) }, "20", "70"},
-		"the strategy has nothing for the vault":                  {func(s *fakerpc.Server) { strategyHolds(s, 0) }, "0", "90"},
-		"the strategy has more for the vault than the vault says": {func(s *fakerpc.Server) { strategyHolds(s, 9000) }, "50", "40"},
+		"the strategy has less for the vault than the vault says": {func(s *fakerpc.Server) { strategyHolds(s, 2000) }, "20", "70", "40"},
+		"the strategy has nothing for the vault":                  {func(s *fakerpc.Server) { strategyHolds(s, 0) }, "0", "90", "40"},
+		"the strategy has more for the vault than the vault says": {func(s *fakerpc.Server) { strategyHolds(s, 9000) }, "50", "40", "40"},
 		"a strategy that keeps no record of what it owes": {func(s *fakerpc.Server) {
 			s.Contracts[strategy1] = fakerpc.Pairs(fakerpc.List(fakerpc.Symbol("Config")),
 				fakerpc.Map(fakerpc.Symbol("pool"), fakerpc.Address(lendPool)))
-		}, "0", "90"},
-		"a contract that only looks like a pool": {func(s *fakerpc.Server) { delete(s.Code, lendPool) }, "0", "90"},
-		"a strategy that keeps no settings":      {func(s *fakerpc.Server) { s.Contracts[strategy1] = nil }, "0", "90"},
+		}, "0", "90", "90"},
+		"a contract that only looks like a pool": {func(s *fakerpc.Server) { delete(s.Code, lendPool) }, "0", "90", "90"},
+		"a strategy that keeps no settings":      {func(s *fakerpc.Server) { s.Contracts[strategy1] = nil }, "0", "90", "90"},
 		"the pool has nothing for the strategy": {func(s *fakerpc.Server) {
 			say(s, lendPool+" get_positions "+strategy1, positions(fakerpc.Map(), fakerpc.Map(), fakerpc.Map()))
-		}, "0", "90"},
+		}, "0", "90", "40"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			s := defindex(t)
@@ -126,6 +128,13 @@ func TestDefindex(t *testing.T) {
 			amounts(t, r, "100", "10", "0", tt.notShown)
 			if r.InOthers.String() != tt.inOthers {
 				t.Errorf("in other contracts: got %s, want %s", r.InOthers, tt.inOthers)
+			}
+			unchecked := new(big.Int)
+			for _, n := range r.NotFollowed {
+				unchecked.Add(unchecked, n.Amount.Units)
+			}
+			if got := r.Asset.Of(unchecked).String(); got != tt.notFollowed {
+				t.Errorf("not followed: got %s, want %s", got, tt.notFollowed)
 			}
 		})
 	}

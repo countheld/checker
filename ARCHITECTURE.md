@@ -56,6 +56,8 @@ registry (another repository)     which vaults, and how to read each
 | `defa` | `get_active_tvl` | the counting contract and the pools it allows; it also adds up the loans |
 | `defindex` | `fetch_total_managed_funds` | the vault, its strategies, and the Blend pools they lend through |
 
+A strategy that does not lend through a pool we can check is put in `not_followed`, with what the vault says it holds.
+
 A new kind is one file in `internal/reader` that returns a `found`, and one line in `finders`. The registry must know
 the name too. A `found` can also carry `places` (other contracts that hold money), `loans`, `byHand` (the part an
 operator can set) and `powers`.

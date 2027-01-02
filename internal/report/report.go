@@ -152,10 +152,13 @@ type Report struct {
 	Borrowed   Amount `json:"borrowed"`   // of the vault's own asset, by linked wallets; it is taken off what is seen
 	NotShown   Amount `json:"not_shown"`  // set by Finish
 
-	Wallets  []string  `json:"wallets"`
-	Places   []Place   `json:"places"`
-	AlsoSeen []Holding `json:"also_seen"` // other tokens in those wallets, counted in no amount above
-	AlsoOwed []Holding `json:"also_owed"` // other tokens those wallets have borrowed, counted in none either
+	Wallets []string `json:"wallets"`
+	Places  []Place  `json:"places"`
+	// NotFollowed is what the vault says is with contracts whose own books the checker cannot read. It was not looked
+	// for, so it is neither confirmed nor ruled out. It is part of NotShown.
+	NotFollowed []Place   `json:"not_followed"`
+	AlsoSeen    []Holding `json:"also_seen"` // other tokens in those wallets, counted in no amount above
+	AlsoOwed    []Holding `json:"also_owed"` // other tokens those wallets have borrowed, counted in none either
 	// OtherWorth is what the priced ones come to in the vault's own asset, less the borrowed ones. It is left out
 	// when nothing is priced, or something borrowed is not. It is no part of what was seen.
 	OtherWorth *Amount `json:"other_worth,omitempty"`

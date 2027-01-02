@@ -38,3 +38,4 @@
 - [x] 1.34 Saying in the README why this exists, what it offers, what it is not and what it covers (2 Jan 2027)
 - [x] 1.35 A table in the README of what each figure is read from and what it takes on trust (2 Jan 2027)
 - [x] 1.36 Refusing a reading from a server that has fallen behind the network (2 Jan 2027)
+- [x] 1.37 Naming what a vault says is with a strategy that cannot be checked, apart from what was looked for (2 Jan 2027)

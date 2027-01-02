@@ -4,6 +4,7 @@ package reader
 import (
 	"context"
 	"fmt"
+	"maps"
 	"math/big"
 	"slices"
 	"strings"
@@ -25,14 +26,17 @@ type finder func(context.Context, *chain.Client, registry.Vault) (*found, error)
 type found struct {
 	asset   string // the token the vault takes in
 	claim   chain.Read
-	claimed *big.Int     // set by claim
-	holders []string     // contracts that belong to the vault itself
-	wallets []string     // wallets the contract names
-	places  []place      // other contracts that hold money for the vault
-	reads   []chain.Read // anything else that has to be read at the same moment as the claim
-	loans   func(now time.Time, asset report.Token) (*report.Loans, error)
-	byHand  *byHand // nil when nobody sets a part of the claim
-	powers  *powers
+	claimed *big.Int // set by claim
+	holders []string // contracts that belong to the vault itself
+	wallets []string // wallets the contract names
+	places  []place  // other contracts that hold money for the vault
+	// notFollowed is what the vault says is with contracts whose books cannot be read, by contract, once the claim is
+	// read. It is nil for a kind of vault that says no such thing.
+	notFollowed func() map[string]*big.Int
+	reads       []chain.Read // anything else that has to be read at the same moment as the claim
+	loans       func(now time.Time, asset report.Token) (*report.Loans, error)
+	byHand      *byHand // nil when nobody sets a part of the claim
+	powers      *powers
 }
 
 // place is another contract that says, in its own books, what it holds for the vault.
@@ -68,7 +72,7 @@ func Read(ctx context.Context, c *chain.Client, v registry.Vault) (report.Report
 	at.wallets = accounts(at.wallets)
 	r := report.Report{
 		ID: v.ID, Name: v.Name, Manager: v.Manager, Contract: v.Contract,
-		Wallets: at.wallets, Places: []report.Place{}, AlsoSeen: []report.Holding{}, AlsoOwed: []report.Holding{},
+		Wallets: at.wallets, Places: []report.Place{}, NotFollowed: []report.Place{}, AlsoSeen: []report.Holding{}, AlsoOwed: []report.Holding{},
 		Unlisted: []report.Arrival{}, Powers: []report.Power{},
 	}
 	// The entry may name the vault's own token too. Those balances are already counted.
@@ -177,6 +181,14 @@ func count(ctx context.Context, c *chain.Client, at *found, others []report.Toke
 		}
 		r.Places = append(r.Places, report.Place{Contract: p.contract, Amount: r.Asset.Of(held)})
 	}
+	if at.notFollowed != nil {
+		said := at.notFollowed()
+		for _, contract := range slices.Sorted(maps.Keys(said)) {
+			if said[contract].Sign() != 0 {
+				r.NotFollowed = append(r.NotFollowed, report.Place{Contract: contract, Amount: r.Asset.Of(said[contract])})
+			}
+		}
+	}
 	for i, wallet := range at.wallets {
 		for j, token := range others {
 			if amount := token.Of(seen[i*len(others)+j]); !amount.Zero() {
@@ -251,7 +263,7 @@ func notBelowZero(r report.Report) error {
 	if r.ByHand != nil {
 		amounts = append(amounts, r.ByHand.Amount)
 	}
-	for _, place := range r.Places {
+	for _, place := range slices.Concat(r.Places, r.NotFollowed) {
 		amounts = append(amounts, place.Amount)
 	}
 	for _, amount := range amounts {

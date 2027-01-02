@@ -23,7 +23,8 @@ type funds struct {
 
 // findDefindex reads a DeFindex vault. The vault adds up what it holds and what its strategies say they hold for it.
 // A strategy that lends through Blend can be checked against the pool's own books. Money in any other kind of
-// strategy stays under "not shown", because only the vault's side says it is there.
+// strategy stays under "not shown", because only the vault's side says it is there, and the report names the strategy
+// as not followed.
 func findDefindex(ctx context.Context, c *chain.Client, v registry.Vault) (*found, error) {
 	const function = "fetch_total_managed_funds"
 	var says funds
@@ -49,6 +50,13 @@ func findDefindex(ctx context.Context, c *chain.Client, v registry.Vault) (*foun
 	}
 	if records != nil {
 		at.reads = []chain.Read{records}
+	}
+	at.notFollowed = func() map[string]*big.Int {
+		rest := maps.Clone(says.in)
+		for _, l := range lent {
+			delete(rest, l.lender)
+		}
+		return rest
 	}
 	self, err := chain.AddressValue(v.Contract)
 	if err != nil {
