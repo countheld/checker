@@ -89,6 +89,9 @@ type Server struct {
 	Oldest uint32
 	// Window is how many ledgers one request for events looks through. Zero means all of them.
 	Window uint32
+	// Broken, when set, may answer a request badly in the server's place, and says whether it did. It is given the
+	// request's number, counting from 1, and the number a reply has to carry to be taken as the answer to it.
+	Broken func(w http.ResponseWriter, request int, id string) bool
 	// Accounts are the accounts that exist, with who can sign for them.
 	Accounts map[string]Keys
 	// Since is how many more ledgers have closed by the time events are asked for.
@@ -96,6 +99,13 @@ type Server struct {
 
 	mu       sync.Mutex
 	requests int
+}
+
+// Break starts counting requests again and lets broken answer them from now on.
+func (s *Server) Break(broken func(w http.ResponseWriter, request int, id string) bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.requests, s.Broken = 0, broken
 }
 
 // LedgerSeconds is how long the fake chain takes to close a ledger.
@@ -146,6 +156,9 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	if s.Broken != nil && s.Broken(w, s.requests, string(request.ID)) {
 		return
 	}
 	var result map[string]any

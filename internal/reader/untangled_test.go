@@ -9,7 +9,8 @@ import (
 	"github.com/countheld/checker/internal/fakerpc"
 )
 
-func TestUntangled(t *testing.T) {
+// untangledVault is a vault with 50.00 claimed, 40.00 of it in the treasury wallet.
+func untangledVault(t *testing.T) *fakerpc.Server {
 	s := fakerpc.New(t)
 	aToken(s, usdc, "USDC", 2)
 	name := func(n string) xdr.ScVal { return fakerpc.List(fakerpc.Symbol(n)) }
@@ -19,6 +20,12 @@ func TestUntangled(t *testing.T) {
 	say(s, usdc+" balance "+wallet, fakerpc.Number(4000))
 	say(s, usdc+" allowance "+wallet+" "+vault, fakerpc.Number(0))
 	lendingPools(s, wallet)
+	return s
+}
+
+func TestUntangled(t *testing.T) {
+	s := untangledVault(t)
+	name := func(n string) xdr.ScVal { return fakerpc.List(fakerpc.Symbol(n)) }
 	r, err := check(t, s, "untangled")
 	if err != nil {
 		t.Fatal(err)
