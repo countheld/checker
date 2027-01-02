@@ -71,6 +71,7 @@ var canWords = map[string]string{
 	MoveStrategies:    "Move money",
 	ChooseTotalSetter: "Pick who sets it",
 	ChoosePools:       "Pick the pools",
+	ChangeFee:         "Change the fee",
 }
 
 // powers writes who can do what to the money.

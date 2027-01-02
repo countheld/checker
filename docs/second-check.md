@@ -66,6 +66,9 @@ answers with the signature it asks for. Nothing was signed or sent.
 | Meru USDC | `upgrade` | the manager contract `CBXB…Q3TB` |
 | Meru USDC | `rebalance`, called by `GAYB…TWPL` | `GAYB…TWPL` |
 | Meru Earn USDC | `rebalance`, called by `GCNT…NDEX` | `GCNT…NDEX` |
+| the manager contract, for Meru Earn USDC | `set_fee_bounds` | `GAYB…TWPL` |
+| the manager contract, for Meru Earn USDC | `lock_fees` with a new rate, called by `GAYB…TWPL` | `GAYB…TWPL` |
+| the manager contract, for Meru Earn USDC | `lock_fees` with a new rate, called by `GCED…547G` | `GCED…547G` |
 
 Also simulated: a deposit into USDyc moves the USDC to the treasury in the same transaction. A redemption, while the
 treasury had approved nothing, was refused by the USDC contract with "not enough allowance to spend". The code of

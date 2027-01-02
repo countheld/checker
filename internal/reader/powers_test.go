@@ -85,7 +85,7 @@ func TestUpshiftPowers(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	says(t, r, "stop_withdrawals admin 1/1", "send_out operator 2/3", "set_total operator 2/3", "replace_code admin 1/1")
+	says(t, r, "stop_withdrawals admin 1/1", "send_out operator 2/3", "set_total operator 2/3", "change_fee nobody", "replace_code admin 1/1")
 	if !r.Stopped {
 		t.Error("the vault is paused, and the report does not say so")
 	}
@@ -94,25 +94,31 @@ func TestUpshiftPowers(t *testing.T) {
 func TestDefindexPowers(t *testing.T) {
 	s := twoAccounts(t)
 	vaultKeeps := func(upgradable bool) {
-		s.Contracts[vault] = kept("Manager", fakerpc.Address(managing), "RebalanceManager", fakerpc.Address(operator), "Upgradable", fakerpc.Bool(upgradable))
+		s.Contracts[vault] = kept("Manager", fakerpc.Address(managing), "RebalanceManager", fakerpc.Address(operator), "Upgradable", fakerpc.Bool(upgradable), "VaultFee", fakerpc.U32(150))
 	}
 	vaultKeeps(true)
-	s.Contracts[managing] = nil
+	s.Contracts[managing] = kept("FeeMgr", fakerpc.Address(operator))
 	s.Code[managing] = hash(t, sharedManager)
-	say(s, managing+" get_vault_config "+vault, fakerpc.Map(fakerpc.Symbol("admin"), fakerpc.Address(admin)))
+	say(s, managing+" get_vault_config "+vault, fakerpc.Map(fakerpc.Symbol("admin"), fakerpc.Address(admin),
+		fakerpc.Symbol("max_fee_bps"), fakerpc.U32(8000), fakerpc.Symbol("min_fee_bps"), fakerpc.U32(0)))
 	powersOf := func(c *chain.Client) *powers { return defindexPowers(c, vault) }
 
 	r, err := ask(t, s, powersOf)
 	if err != nil {
 		t.Fatal(err)
 	}
-	says(t, r, "stop_withdrawals nobody", "send_out nobody", "set_total nobody", "replace_code admin 1/1 through", "move_between_strategies operator 2/3")
+	says(t, r, "stop_withdrawals nobody", "send_out nobody", "set_total nobody",
+		"change_fee admin 1/1 through", "change_fee operator 2/3 through", "replace_code admin 1/1 through", "move_between_strategies operator 2/3")
+	if want := "Now 1.5%; the manager contract holds it between 0% and 80%"; !strings.Contains(r.Powers[3].Note, want) {
+		t.Errorf("the fee: %q does not say %q", r.Powers[3].Note, want)
+	}
 
 	vaultKeeps(false)
 	if r, err = ask(t, s, powersOf); err != nil {
 		t.Fatal(err)
 	}
-	says(t, r, "stop_withdrawals nobody", "send_out nobody", "set_total nobody", "replace_code nobody", "move_between_strategies operator 2/3")
+	says(t, r, "stop_withdrawals nobody", "send_out nobody", "set_total nobody",
+		"change_fee admin 1/1 through", "change_fee operator 2/3 through", "replace_code nobody", "move_between_strategies operator 2/3")
 
 	// A manager contract we have not read is named, and nobody is guessed behind it.
 	vaultKeeps(true)
@@ -120,7 +126,11 @@ func TestDefindexPowers(t *testing.T) {
 	if r, err = ask(t, s, powersOf); err != nil {
 		t.Fatal(err)
 	}
-	says(t, r, "stop_withdrawals nobody", "send_out nobody", "set_total nobody", "replace_code contract 0/0", "move_between_strategies operator 2/3")
+	says(t, r, "stop_withdrawals nobody", "send_out nobody", "set_total nobody",
+		"change_fee contract 0/0", "replace_code contract 0/0", "move_between_strategies operator 2/3")
+	if !strings.Contains(r.Powers[3].Note, "up to 90%") {
+		t.Errorf("with a manager we have not read: %q", r.Powers[3].Note)
+	}
 }
 
 func TestUntangledPowers(t *testing.T) {
@@ -132,7 +142,7 @@ func TestUntangledPowers(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	says(t, r, "stop_withdrawals operator 2/3", "send_out operator 2/3", "set_total admin 1/1", "choose_total_setter operator 2/3", "replace_code nobody")
+	says(t, r, "stop_withdrawals operator 2/3", "send_out operator 2/3", "set_total admin 1/1", "choose_total_setter operator 2/3", "change_fee nobody", "replace_code nobody")
 	if a := r.Powers[0].Approved; a == nil || a.String() != "12.5" {
 		t.Errorf("approved: %v", a)
 	}
@@ -157,7 +167,7 @@ func TestPowersAreSaidOnlyForCodeThatWasRead(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(r.Powers) != 4 {
+	if len(r.Powers) != 5 {
 		t.Errorf("code that was read: %d powers", len(r.Powers))
 	}
 	s.Code[vault] = xdr.Hash{9}

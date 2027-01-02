@@ -85,6 +85,7 @@ vault the report says, where its code gives the power:
 - whether anyone can **stop withdrawals**, and whether they are stopped now;
 - who can **send the money out**;
 - who can **set the total** the vault reports, or choose who sets it;
+- who can **change the fee** taken from earnings, what it is now and how high it can go;
 - who can **replace the code**, which can change everything else.
 
 Who that is, and how many signatures the account needs, are read from the network each time. What each function does

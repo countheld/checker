@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"math/big"
+	"strings"
 
 	"github.com/stellar/go-stellar-sdk/strkey"
 
@@ -72,6 +73,7 @@ func upshiftPowers(c *chain.Client, vault string) *powers {
 			{Can: report.StopWithdrawals, By: admin, Note: "Pausing the vault stops deposits and withdrawals."},
 			{Can: report.SendOut, By: operator, Note: "Only to wallets and strategies the admin has listed. A withdrawal is paid only from the cash still in the contract."},
 			{Can: report.SetTotal, By: operator, Note: "The operator sets the amount counted as sent out, within limits the admin sets."},
+			{Can: report.ChangeFee, Note: "The contract has no fee setting."},
 			{Can: report.ReplaceCode, By: admin, Note: "It takes effect at once."},
 		}
 		return nil
@@ -83,6 +85,7 @@ var defindexRead = map[string]bool{"ae3409a4090bc087b86b4e9b444d2b8017ccd97b90b0
 
 const (
 	defindexRoles = "https://docs.defindex.io/integration-guide/vault-roles"
+	defindexStore = "https://github.com/paltalabs/defindex/blob/a0fcabfae38f1c7b0c9c2f10ff51d225f8edc2f1/apps/contracts/vault/src/storage.rs"
 	defindexFunds = "https://github.com/paltalabs/defindex/blob/a0fcabfae38f1c7b0c9c2f10ff51d225f8edc2f1/apps/contracts/vault/src/funds.rs"
 	// sharedManager is the code of a contract that many vaults name as their manager. It acts for the account kept
 	// for each vault as "admin", and it has no way to replace its own code.
@@ -96,10 +99,15 @@ func defindexPowers(c *chain.Client, vault string) *powers {
 			return err
 		}
 		manager, rebalancer := by[0], by[1]
+		var limits chain.Storage // what a manager contract we have read keeps for this vault
 		if manager.Contract() {
-			if manager, err = behind(ctx, c, manager, vault); err != nil {
+			if manager, limits, err = behind(ctx, c, manager, vault); err != nil {
 				return fmt.Errorf("who runs the manager contract: %w", err)
 			}
+		}
+		fees, err := defindexFee(ctx, c, kept, manager, limits)
+		if err != nil {
+			return fmt.Errorf("who can change the fee: %w", err)
 		}
 		upgradable, err := kept.Bool("Upgradable")
 		if err != nil {
@@ -113,40 +121,79 @@ func defindexPowers(c *chain.Client, vault string) *powers {
 			{Can: report.StopWithdrawals, Note: "DeFindex says no role can take or hold back depositors' money.", Source: defindexRoles},
 			{Can: report.SendOut, Note: "DeFindex says no role can take depositors' money.", Source: defindexRoles},
 			{Can: report.SetTotal, Note: "The published code adds the total up.", Source: defindexFunds},
-			replace,
-			{Can: report.MoveStrategies, By: rebalancer, Note: "Between the strategies the vault was set up with. The manager can too."},
 		}
+		r.Powers = append(append(r.Powers, fees...),
+			replace,
+			report.Power{Can: report.MoveStrategies, By: rebalancer, Note: "Between the strategies the vault was set up with. The manager can too."},
+		)
 		return nil
 	}}
 }
 
-// behind follows a manager that is a contract to the account that signs through it, if we have read its code.
-func behind(ctx context.Context, c *chain.Client, manager *report.Signer, vault string) (*report.Signer, error) {
-	var code map[string]string
-	if err := c.All(ctx, c.Code(&code, manager.Address)); err != nil {
+// defindexFee says who can change the share of the earnings the vault keeps as its fee. The shared manager contract
+// lets two accounts do it, between limits that the first of them sets.
+func defindexFee(ctx context.Context, c *chain.Client, kept chain.Storage, manager *report.Signer, limits chain.Storage) ([]report.Power, error) {
+	fee, err := kept.Number("VaultFee")
+	if err != nil {
 		return nil, err
 	}
+	share := "A share of what the vault earns, not of what was put in. Now " + percent(fee) + "; "
+	if limits == nil {
+		return []report.Power{{Can: report.ChangeFee, By: manager, Note: share + "the published code allows up to 90%.", Source: defindexStore}}, nil
+	}
+	low, err := limits.Number("min_fee_bps")
+	if err != nil {
+		return nil, err
+	}
+	high, err := limits.Number("max_fee_bps")
+	if err != nil {
+		return nil, err
+	}
+	keepers, _, err := holders(ctx, c, manager.Through, "FeeMgr")
+	if err != nil {
+		return nil, err
+	}
+	keepers[0].Through = manager.Through
+	return []report.Power{
+		{Can: report.ChangeFee, By: manager, Note: share + "the manager contract holds it between " + percent(low) + " and " + percent(high) + ", limits this account can change."},
+		{Can: report.ChangeFee, By: keepers[0], Note: "The manager contract's fee keeper, within the same limits."},
+	}, nil
+}
+
+// percent writes hundredths of a percent as a percentage, such as 150 as 1.5%.
+func percent(hundredths *big.Int) string {
+	whole := new(big.Rat).SetFrac(hundredths, big.NewInt(100)).FloatString(2)
+	return strings.TrimSuffix(strings.TrimRight(whole, "0"), ".") + "%"
+}
+
+// behind follows a manager that is a contract to the account that signs through it, if we have read its code, and
+// returns what that contract keeps for the vault.
+func behind(ctx context.Context, c *chain.Client, manager *report.Signer, vault string) (*report.Signer, chain.Storage, error) {
+	var code map[string]string
+	if err := c.All(ctx, c.Code(&code, manager.Address)); err != nil {
+		return nil, nil, err
+	}
 	if code[manager.Address] != sharedManager {
-		return manager, nil
+		return manager, nil, nil
 	}
 	who, err := chain.AddressValue(vault)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	var config chain.Storage
 	if err := c.All(ctx, chain.Answer(c, &config, chain.Fields, manager.Address, "get_vault_config", who)); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	address, err := config.Address("admin")
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	found, err := signer(ctx, c, address)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	found.Through = manager.Address
-	return found, nil
+	return found, config, nil
 }
 
 // untangledRead is the version of Untangled's vault code whose powers were read. It has no function that stops the
@@ -167,6 +214,7 @@ func untangledPowers(c *chain.Client, vault string, approved func() *big.Int) *p
 			{Can: report.SendOut, By: treasury, Note: "Every deposit goes straight on to the treasury wallet, which can send it elsewhere."},
 			{Can: report.SetTotal, By: oracle, Note: "The total is one number that is typed in."},
 			{Can: report.ChooseTotalSetter, By: treasury},
+			{Can: report.ChangeFee, Note: "The contract has no fee setting."},
 			{Can: report.ReplaceCode, Note: "The contract has no way to replace its own code."},
 		}
 		return nil

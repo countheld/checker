@@ -15,6 +15,7 @@ const (
 	MoveStrategies    = "move_between_strategies"
 	ChooseTotalSetter = "choose_total_setter"
 	ChoosePools       = "choose_pools"
+	ChangeFee         = "change_fee"
 )
 
 // Power is one of those things, and who can do it.
